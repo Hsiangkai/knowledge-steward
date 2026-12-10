@@ -1,0 +1,41 @@
+{
+  "name": "knowledge-steward",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browse, grow and review an Obsidian vault in the browser with an AI assistant CLI (Claude Code).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,web \"tsx watch server/index.ts\" \"vite\"",
+    "build": "vite build",
+    "start": "NODE_ENV=production tsx server/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "icons:export": "tsx scripts/export-icons.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "d3-force": "^3.0.1",
+    "fastify": "^5.12.8",
+    "marked": "^18.4.1",
+    "mermaid": "^12.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ts-fsrs": "^6.0.1"
+  },
+  "devDependencies": {
+    "@types/d3-force": "^3.0.10",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^4.1.12"
+  }
+}

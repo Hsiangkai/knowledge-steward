@@ -1,0 +1,10 @@
+# Caddy reverse proxy with automatic HTTPS. Use AUTH=token (or put your own login in front).
+# Serve under a path: set BASE_PATH=/knowledge and keep the path when proxying.
+notes.example.com {
+	handle /knowledge* {
+		reverse_proxy 127.0.0.1:3141 {
+			# Streaming responses (server-sent events) must not be buffered.
+			flush_interval -1
+		}
+	}
+}

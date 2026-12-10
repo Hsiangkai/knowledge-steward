@@ -1,0 +1,8 @@
+# Cloudflare Tunnel: add this rule to the ingress list in your cloudflared config.yml, above any
+# catch-all rule for the same hostname. Protect the path with a Cloudflare Access application and
+# set AUTH=cf-access + ALLOWED_EMAIL in .env.production.local.
+ingress:
+  - hostname: notes.example.com
+    path: ^/knowledge(/|$)          # must match BASE_PATH=/knowledge
+    service: http://127.0.0.1:3141  # must match PORT
+  - service: http_status:404

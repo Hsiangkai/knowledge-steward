@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  macOS: run Knowledge Steward as a background service.
+  1. Replace /path/to/knowledge-steward and the label, then save as
+     ~/Library/LaunchAgents/com.example.knowledge-steward.plist
+  2. Put all settings in /path/to/knowledge-steward/.env.production.local
+  3. launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.knowledge-steward.plist
+     Restart after each build: launchctl kickstart -k gui/$(id -u)/com.example.knowledge-steward
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.example.knowledge-steward</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/path/to/knowledge-steward/node_modules/.bin/tsx</string>
+    <string>server/index.ts</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/path/to/knowledge-steward</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>NODE_ENV</key>
+    <string>production</string>
+    <!-- node, and the claude CLI, must be on PATH -->
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/knowledge-steward.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/knowledge-steward.log</string>
+</dict>
+</plist>

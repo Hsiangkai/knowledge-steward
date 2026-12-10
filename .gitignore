@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+
+# Personal configuration (never commit)
+.env*.local
+CLAUDE.local.md
+
+# Data the app writes when you use the demo vault
+examples/vault/.steward/
+examples/vault/.trash/

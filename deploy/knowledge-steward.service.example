@@ -1,0 +1,18 @@
+# Linux (systemd user service): run Knowledge Steward in the background.
+# 1. Replace /path/to/knowledge-steward, then save as ~/.config/systemd/user/knowledge-steward.service
+# 2. Put all settings in /path/to/knowledge-steward/.env.production.local
+# 3. systemctl --user daemon-reload && systemctl --user enable --now knowledge-steward
+#    Restart after each build: systemctl --user restart knowledge-steward
+#    (To keep it running after logout: loginctl enable-linger $USER)
+[Unit]
+Description=Knowledge Steward
+After=network-online.target
+
+[Service]
+WorkingDirectory=/path/to/knowledge-steward
+Environment=NODE_ENV=production
+ExecStart=/path/to/knowledge-steward/node_modules/.bin/tsx server/index.ts
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
