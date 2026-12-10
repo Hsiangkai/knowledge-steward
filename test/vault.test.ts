@@ -351,3 +351,27 @@ describe("deleteFolder", () => {
     await expect(vault.deleteFolder("../x")).rejects.toThrow(VaultError);
   });
 });
+
+describe("saveAttachment", () => {
+  it("saves into attachments/ with a safe, unique file name", async () => {
+    expect(await vault.saveAttachment("My Photo.PNG", Buffer.from("png"))).toBe("attachments/My Photo.PNG");
+    expect(await vault.saveAttachment("My Photo.PNG", Buffer.from("png2"))).toBe("attachments/My Photo-1.PNG");
+    expect(await readFile(join(root, "attachments", "My Photo-1.PNG"), "utf8")).toBe("png2");
+    expect(await vault.saveAttachment("../../evil/report.pdf", Buffer.from("pdf"))).toBe("attachments/report.pdf");
+    expect(await vault.saveAttachment("weird:na*me?.txt", Buffer.from("t"))).toBe("attachments/weird-na-me-.txt");
+  });
+
+  it("rejects unsupported types and hidden names", async () => {
+    await expect(vault.saveAttachment("run.sh", Buffer.from("x"))).rejects.toMatchObject({ status: 400 });
+    await expect(vault.saveAttachment(".env", Buffer.from("x"))).rejects.toMatchObject({ status: 400 });
+    await expect(vault.saveAttachment("noext", Buffer.from("x"))).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("removes only files inside attachments/", async () => {
+    const path = await vault.saveAttachment("a.txt", Buffer.from("a"));
+    await vault.removeAttachment(path);
+    await expect(vault.removeAttachment(path)).rejects.toMatchObject({ status: 404 });
+    await expect(vault.removeAttachment("Inbox.md")).rejects.toMatchObject({ status: 400 });
+    await expect(vault.removeAttachment("attachments/../Inbox.md")).rejects.toMatchObject({ status: 400 });
+  });
+});

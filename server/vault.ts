@@ -129,6 +129,12 @@ export const IMAGE_TYPES: Record<string, string> = {
 
 const extOf = (p: string) => p.split(".").pop()!.toLowerCase();
 
+/** Folder (Obsidian's usual name) where files attached in the assistant chat are stored. */
+export const ATTACHMENTS_DIR = "attachments";
+/** File types that can be attached: images, PDFs and plain text the assistant can read. */
+export const UPLOAD_TYPES = new Set([...Object.keys(IMAGE_TYPES), "pdf", "txt", "md", "csv", "json"]);
+const ATTACHMENT_PATH = new RegExp(`^${ATTACHMENTS_DIR}/[^/]+$`);
+
 /** A normalized vault-relative path, or null if it escapes the vault or touches a hidden folder. */
 function safeRel(p: string): string | null {
   const n = posix.normalize(p);
@@ -543,6 +549,46 @@ export class Vault {
     await mkdir(join(this.root, dest, ".."), { recursive: true });
     await rename(join(this.root, p), join(this.root, dest));
     return { path: p, notes: files.filter((f) => f.endsWith(MD)).length, trashedTo: dest };
+  }
+
+  /**
+   * Store an uploaded file in attachments/ under a safe, unique name (never overwriting) and return
+   * its vault path. Only images, PDFs and plain-text types are accepted.
+   */
+  async saveAttachment(originalName: string, data: Buffer): Promise<string> {
+    const name = (originalName.split(/[\\/]/).pop() ?? "").replace(/[:*?"<>|#^[\]]/g, "-").trim();
+    const dot = name.lastIndexOf(".");
+    if (!name || name.startsWith(".") || dot <= 0) throw new VaultError(`Not an allowed file name: ${originalName}`);
+    const stem = name.slice(0, dot);
+    const ext = name.slice(dot + 1);
+    if (!UPLOAD_TYPES.has(ext.toLowerCase())) {
+      throw new VaultError(`Can't attach .${ext} files (allowed: ${[...UPLOAD_TYPES].join(", ")})`);
+    }
+    await mkdir(join(this.root, ATTACHMENTS_DIR), { recursive: true });
+    for (let n = 0; ; n++) {
+      const path = `${ATTACHMENTS_DIR}/${n ? `${stem}-${n}` : stem}.${ext}`;
+      try {
+        await writeFile(join(this.root, path), data, { flag: "wx" });
+        return path;
+      } catch (e: any) {
+        if (e.code !== "EEXIST") throw e;
+      }
+    }
+  }
+
+  /** Whether `rel` is an existing file directly inside attachments/. */
+  async isAttachment(rel: string): Promise<boolean> {
+    if (!ATTACHMENT_PATH.test(rel) || safeRel(rel) !== rel) return false;
+    return stat(join(this.root, rel)).then(
+      (st) => st.isFile(),
+      () => false,
+    );
+  }
+
+  async removeAttachment(rel: string): Promise<void> {
+    if (!ATTACHMENT_PATH.test(rel) || safeRel(rel) !== rel) throw new VaultError(`Not an attachment: ${rel}`);
+    if (!(await this.isAttachment(rel))) throw new VaultError(`Attachment not found: ${rel}`, 404);
+    await rm(join(this.root, rel));
   }
 
   /** Notes and the links between them, for the graph view. */

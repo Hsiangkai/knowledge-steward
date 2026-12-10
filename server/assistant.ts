@@ -9,6 +9,8 @@ export interface AssistantRequest {
   notePath?: string;
   category?: string;
   sessionId?: string;
+  /** Vault paths of files attached to this message (in attachments/). */
+  attachments?: string[];
 }
 
 export type AssistantEvent =
@@ -28,7 +30,7 @@ export const SYSTEM_PROMPT = `You are the assistant of a personal knowledge base
 - Keep file names human readable (Title Case, spaces allowed, .md extension).
 - When a concept has structure (a flow, hierarchy, sequence, state machine, timeline or architecture), include a Mermaid diagram in a \`\`\`mermaid code block (flowchart, sequenceDiagram, classDiagram, stateDiagram-v2, mindmap, timeline). Obsidian and the web app render it. Keep diagrams small and readable, quote labels that contain special characters, and explain them in prose too.`;
 
-export function buildPrompt(req: AssistantRequest): string {
+function modePrompt(req: AssistantRequest): string {
   const extra = req.prompt.trim();
   switch (req.mode) {
     case "ask":
@@ -50,3 +52,15 @@ export type AssistantRunner = (
   emit: (e: AssistantEvent) => void,
   signal: AbortSignal,
 ) => Promise<void>;
+
+/** The prompt for a request: the mode's instructions plus a list of attached files, if any. */
+export function buildPrompt(req: AssistantRequest): string {
+  const base = modePrompt(req);
+  if (!req.attachments?.length) return base;
+  const image = req.attachments.find((p) => /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(p));
+  return (
+    `${base}\n\nAttached files (in the vault):\n${req.attachments.map((p) => `- ${p}`).join("\n")}\n` +
+    "Read them with the Read tool (it handles PDFs and images)." +
+    (image ? ` To show an image in a note, embed it as ![[${image.split("/").pop()}]].` : "")
+  );
+}

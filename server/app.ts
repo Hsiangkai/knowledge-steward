@@ -17,6 +17,9 @@ const MODES: Mode[] = ["ask", "create", "expand"];
 
 const logWarning = (msg: string) => console.warn(`knowledge-steward: ${msg}`);
 
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const MAX_ATTACHMENTS = 5;
+
 const SESSION_COOKIE = "ks_session";
 const SESSION_MAX_AGE = 30 * 24 * 3600;
 
@@ -70,6 +73,11 @@ export function buildApp(opts: {
   const allowedEmail = opts.allowedEmail?.trim().toLowerCase();
   const keepAliveMs = opts.keepAliveMs ?? 20_000;
   const app = Fastify();
+
+  // Raw file uploads (POST /api/attachments) arrive as application/octet-stream.
+  app.addContentTypeParser("application/octet-stream", { parseAs: "buffer", bodyLimit: MAX_UPLOAD_BYTES }, (_req, body, done) =>
+    done(null, body),
+  );
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof VaultError) return reply.status(err.status).send({ error: err.message });
@@ -231,6 +239,20 @@ export function buildApp(opts: {
 
     app.get("/api/graph", () => vault.graph());
 
+    app.post<{ Querystring: { name?: string }; Body: Buffer }>("/api/attachments", async (req, reply) => {
+      if (!Buffer.isBuffer(req.body)) return reply.status(400).send({ error: "Send the file as application/octet-stream" });
+      const path = await vault.saveAttachment(req.query.name ?? "", req.body);
+      await tryCommit([path], `Add attachment ${path}`);
+      return { path, name: path.split("/").pop(), size: req.body.length };
+    });
+
+    app.delete<{ Querystring: { path?: string } }>("/api/attachments", async (req) => {
+      const path = req.query.path ?? "";
+      await vault.removeAttachment(path);
+      await tryCommit([path], `Remove attachment ${path}`);
+      return { path };
+    });
+
     const settings = opts.settings;
     if (settings) {
       app.get("/api/settings", () => settings.get());
@@ -360,6 +382,18 @@ export function buildApp(opts: {
       if (b.notePath) request.notePath = b.notePath;
       if (b.category) request.category = b.category;
       if (b.sessionId) request.sessionId = b.sessionId;
+    if (b.attachments !== undefined) {
+      const list = b.attachments;
+      if (!Array.isArray(list) || list.length > MAX_ATTACHMENTS) {
+        return reply.status(400).send({ error: `attachments must be a list of at most ${MAX_ATTACHMENTS} files` });
+      }
+      for (const path of list) {
+        if (typeof path !== "string" || !(await vault.isAttachment(path))) {
+          return reply.status(400).send({ error: `Not an uploaded attachment: ${String(path)}` });
+        }
+      }
+      if (list.length) request.attachments = list;
+    }
 
       const abort = new AbortController();
       reply.raw.on("close", () => {

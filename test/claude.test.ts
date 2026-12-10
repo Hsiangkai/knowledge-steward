@@ -203,3 +203,18 @@ describe("SYSTEM_PROMPT", () => {
     expect(SYSTEM_PROMPT).toMatch(/```mermaid/);
   });
 });
+
+describe("buildPrompt with attachments", () => {
+  it("lists attached vault files and how to use them", () => {
+    const p = buildPrompt({ mode: "ask", prompt: "Summarize this", attachments: ["attachments/paper.pdf", "attachments/leaf.png"] });
+    expect(p).toContain("Summarize this");
+    expect(p).toContain("- attachments/paper.pdf");
+    expect(p).toContain("- attachments/leaf.png");
+    expect(p).toMatch(/Read tool/);
+    expect(p).toContain("![[leaf.png]]");
+  });
+
+  it("adds nothing without attachments", () => {
+    expect(buildPrompt({ mode: "ask", prompt: "hi" })).toBe("hi");
+  });
+});

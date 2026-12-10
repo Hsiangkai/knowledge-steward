@@ -641,3 +641,36 @@ describe("AI providers", () => {
     }
   });
 });
+
+describe("attachment upload routes", () => {
+  it("uploads a file into the vault, passes it to the assistant, and deletes it", async () => {
+    const up = await app.inject({
+      method: "POST",
+      url: "/api/attachments?name=notes.txt",
+      headers: { "content-type": "application/octet-stream" },
+      payload: Buffer.from("hello"),
+    });
+    expect(up.statusCode).toBe(200);
+    expect(up.json()).toEqual({ path: "attachments/notes.txt", name: "notes.txt", size: 5 });
+    expect(await readFile(join(root, "attachments", "notes.txt"), "utf8")).toBe("hello");
+
+    await app.inject({ method: "POST", url: "/api/assistant", payload: { mode: "ask", prompt: "read it", attachments: ["attachments/notes.txt"] } });
+    expect(lastReq?.attachments).toEqual(["attachments/notes.txt"]);
+
+    expect((await app.inject({ method: "DELETE", url: "/api/attachments?path=attachments/notes.txt" })).statusCode).toBe(200);
+  });
+
+  it("rejects unknown attachments in assistant requests and unsupported uploads", async () => {
+    const bad = await app.inject({ method: "POST", url: "/api/assistant", payload: { mode: "ask", prompt: "x", attachments: ["Inbox.md"] } });
+    expect(bad.statusCode).toBe(400);
+    const missing = await app.inject({ method: "POST", url: "/api/assistant", payload: { mode: "ask", prompt: "x", attachments: ["attachments/nope.pdf"] } });
+    expect(missing.statusCode).toBe(400);
+    const exe = await app.inject({
+      method: "POST",
+      url: "/api/attachments?name=tool.exe",
+      headers: { "content-type": "application/octet-stream" },
+      payload: Buffer.from("x"),
+    });
+    expect(exe.statusCode).toBe(400);
+  });
+});
