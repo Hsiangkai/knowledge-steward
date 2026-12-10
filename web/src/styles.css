@@ -407,7 +407,11 @@ kbd { font: 12px var(--font-mono); padding: 2px 6px; border-radius: 5px; border:
 .generating { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius); border: 1px dashed var(--line-2); color: var(--muted); font-size: 15px; }
 .drafts { display: flex; flex-direction: column; gap: 10px; }
 .drafts > p { margin: 0; }
-.drafts-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.drafts { scroll-margin-top: 12px; }
+.drafts-notice { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); font-size: 14px; }
+.drafts-notice .icon { flex: none; margin-top: 2px; }
+/* Keep the confirm buttons in reach while scrolling through drafts. */
+.drafts-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; padding: 12px 0; background: linear-gradient(transparent, var(--paper) 35%); }
 .flashcard {
   position: relative;
   display: grid;

@@ -24,6 +24,7 @@ export function NoteCards({ path, generateRequest, onCardsChanged }: Props) {
   const [generating, setGenerating] = useState(false);
   const [showExisting, setShowExisting] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
+  const draftsRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const load = () => api.cards(path).then(setCards, (e) => ui.toast(e.message, "error"));
@@ -43,6 +44,9 @@ export function NoteCards({ path, generateRequest, onCardsChanged }: Props) {
     try {
       const { cards: fresh } = await api.generateCards(path, ac.signal);
       setDrafts(fresh);
+      // Drafts aren't saved until confirmed: bring them into view and say so.
+      ui.toast(`${fresh.length} draft ${fresh.length === 1 ? "card is" : "cards are"} ready: review, then add`);
+      requestAnimationFrame(() => draftsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e: any) {
       if (e.name !== "AbortError") ui.toast(e.message, "error");
     } finally {
@@ -111,10 +115,16 @@ export function NoteCards({ path, generateRequest, onCardsChanged }: Props) {
       )}
 
       {drafts && (
-        <div className="drafts">
-          <p className="muted small">
-            Review the drafts. Remove any you don't want, then add the rest. New cards are due right away.
-          </p>
+        <div className="drafts" ref={draftsRef}>
+          <div className="drafts-notice">
+            <Icon name="cards" size={16} />
+            <span>
+              <b>
+                {drafts.length} draft {drafts.length === 1 ? "card" : "cards"}, not saved yet.
+              </b>{" "}
+              Remove any you don't want, then add the rest. New cards are due right away.
+            </span>
+          </div>
           {drafts.length === 0 && <p className="muted">All drafts removed.</p>}
           {drafts.map((d, i) => (
             <div key={i} className="flashcard draft">
@@ -129,7 +139,7 @@ export function NoteCards({ path, generateRequest, onCardsChanged }: Props) {
               </button>
             </div>
           ))}
-          <div className="drafts-actions">
+          <div className="drafts-actions" role="group" aria-label="Confirm draft cards">
             <button className="btn primary" onClick={accept} disabled={!drafts.length}>
               <Icon name="check" size={16} /> Add {drafts.length} {drafts.length === 1 ? "card" : "cards"}
             </button>
