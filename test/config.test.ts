@@ -21,6 +21,15 @@ describe("loadConfig", () => {
       autoCommit: true,
       ai: { web: true },
       claude: { bin: "claude", model: undefined, tokenFile: undefined },
+      grok: { enabled: false, bin: "grok", model: undefined },
+    });
+  });
+
+  it("enables the experimental Grok provider only on request", () => {
+    expect(loadConfig({ ...base, GROK_ENABLED: "1", GROK_BIN: "/opt/grok", GROK_MODEL: "grok-4.6" }, HOME).grok).toEqual({
+      enabled: true,
+      bin: "/opt/grok",
+      model: "grok-4.6",
     });
   });
 

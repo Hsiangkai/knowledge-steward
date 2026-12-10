@@ -7,7 +7,7 @@ import { autoCommit as gitCommit, withAutoCommit } from "./git.ts";
 import { VaultWatcher } from "./watcher.ts";
 import { CardStore } from "./cards.ts";
 import { SettingsStore } from "./settings.ts";
-import { claudeProvider } from "./providers.ts";
+import { claudeProvider, grokProvider } from "./providers.ts";
 import { ConfigError, loadConfig, loadEnvFiles, type Config } from "./config.ts";
 
 const projectDir = fileURLToPath(new URL("..", import.meta.url));
@@ -42,6 +42,9 @@ const app = buildApp({
   vault: new Vault(vaultPath),
   providers: [
     claudeProvider(vaultPath, { bin: config.claude.bin, defaultModel: config.claude.model, env: claudeEnv, web: config.ai.web }),
+    ...(config.grok.enabled
+      ? [grokProvider(vaultPath, { bin: config.grok.bin, defaultModel: config.grok.model, web: config.ai.web })]
+      : []),
   ],
   wrapRunner: config.autoCommit ? (runner) => withAutoCommit(runner, vaultPath) : undefined,
   watcher,

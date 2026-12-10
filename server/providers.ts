@@ -3,6 +3,7 @@ import type { AssistantRunner } from "./assistant.ts";
 import type { CardGenerator } from "./cardgen.ts";
 import { createCardGenerator } from "./cardgen.ts";
 import { createCliRunner } from "./claude.ts";
+import { createGrokCardGenerator, createGrokRunner } from "./grok.ts";
 
 export interface AiModel {
   /** Passed to the CLI's model option; "" uses the CLI's default. */
@@ -59,5 +60,29 @@ export function claudeProvider(
     available: cliCheck(bin),
     runner: (m) => createCliRunner(vaultRoot, { bin, model: model(m), env: opts.env, web: opts.web }),
     cardGenerator: (m) => createCardGenerator(vaultRoot, { bin, model: model(m), env: opts.env }),
+  };
+}
+
+/**
+ * Grok (experimental): runs in Grok's `strict` OS sandbox with its Claude/Codex/Cursor compatibility
+ * imports off, so it can read and write only the vault (see server/grok.ts).
+ */
+export function grokProvider(
+  vaultRoot: string,
+  opts: { bin?: string; defaultModel?: string; env?: Record<string, string>; web?: boolean } = {},
+): AiProvider {
+  const bin = opts.bin ?? "grok";
+  const model = (m?: string) => m || opts.defaultModel;
+  return {
+    id: "grok",
+    name: "Grok",
+    models: [
+      { id: "", label: opts.defaultModel ? `Default (${opts.defaultModel})` : "Default" },
+      { id: "grok-4.7", label: "4.7" },
+      { id: "grok-4.6", label: "4.6" },
+    ],
+    available: cliCheck(bin),
+    runner: (m) => createGrokRunner(vaultRoot, { bin, model: model(m), env: opts.env, web: opts.web }),
+    cardGenerator: (m) => createGrokCardGenerator(vaultRoot, { bin, model: model(m), env: opts.env }),
   };
 }

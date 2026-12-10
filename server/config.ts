@@ -25,6 +25,8 @@ export interface Config {
   autoCommit: boolean;
   ai: { web: boolean };
   claude: { bin: string; model?: string; tokenFile?: string };
+  /** Experimental Grok provider (off unless GROK_ENABLED=1). */
+  grok: { enabled: boolean; bin: string; model?: string };
 }
 
 type Env = Record<string, string | undefined>;
@@ -116,5 +118,6 @@ export function loadConfig(env: Env, home: string): Config {
       model: env.CLAUDE_MODEL || undefined,
       tokenFile: env.CLAUDE_TOKEN_FILE?.replace(/^~/, home) || undefined,
     },
+    grok: { enabled: flag(env.GROK_ENABLED, false), bin: env.GROK_BIN || "grok", model: env.GROK_MODEL || undefined },
   };
 }
