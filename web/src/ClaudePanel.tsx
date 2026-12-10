@@ -55,6 +55,8 @@ interface Turn {
   saved?: string;
   /** Files attached to a user message (vault paths). */
   files?: string[];
+  /** The run's changes were undone. */
+  undone?: boolean;
 }
 
 function appendText(parts: Part[], text: string): Part[] {
@@ -252,6 +254,27 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
     }
   };
 
+  const undoRun = async (index: number) => {
+    const turn = turns[index];
+    if (!turn.commit) return;
+    const files = turn.changed ?? [];
+    const ok = await ui.confirm({
+      title: "Undo these changes?",
+      body: `${files.length === 1 ? files[0] : `${files.length} files`} go back to how they were before this run. Notes it created are removed. The undo is saved as a new version.`,
+      confirm: "Undo",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const r = await api.undo(turn.commit);
+      setTurns((ts) => ts.map((t, i) => (i === index ? { ...t, undone: true } : t)));
+      onChanged(r.files, false);
+      ui.toast("Changes undone");
+    } catch (e: any) {
+      ui.toast(e.message, "error");
+    }
+  };
+
   const reset = () => {
     abortRef.current?.abort();
     setTurns([]);
@@ -366,10 +389,18 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
                     </button>
                   ))}
                   {t.commit && (
-                    <span className="commit" title="git revert this commit in the vault to undo">
+                    <span className="commit" title="Saved as a version in the vault's history">
                       <Icon name="commit" size={14} /> {t.commit}
                     </span>
                   )}
+                  {t.commit &&
+                    (t.undone ? (
+                      <span className="undone">Undone</span>
+                    ) : (
+                      <button className="chip file undo" onClick={() => undoRun(i)}>
+                        <Icon name="undo" size={14} /> Undo
+                      </button>
+                    ))}
                 </div>
               )}
               {t.error && <div className="msg-error">{t.error}</div>}

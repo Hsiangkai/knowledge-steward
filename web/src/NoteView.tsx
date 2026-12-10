@@ -9,6 +9,7 @@ import { useUI } from "./ui.tsx";
 import { NoteCards } from "./NoteCards.tsx";
 import { Backlinks } from "./Backlinks.tsx";
 import { useAssistant } from "./assistant.tsx";
+import { History } from "./History.tsx";
 
 interface Props {
   path: string;
@@ -32,6 +33,7 @@ export function NoteView({ path, version, vaultVersion, onOpenNote, onOpenCatego
   // Content the draft was started from; differs from `content` if the file changed on disk meanwhile.
   const [editBase, setEditBase] = useState<string | null>(null);
   const [generateRequest, setGenerateRequest] = useState(0);
+  const [showHistory, setShowHistory] = useState(false);
   const stale = draft !== null && editBase !== content;
 
   const startEdit = () => {
@@ -158,6 +160,9 @@ export function NoteView({ path, version, vaultVersion, onOpenNote, onOpenCatego
             <button className="btn soft" onClick={onOpenGraph}>
               <Icon name="graph" size={16} /> Graph
             </button>
+            <button className="btn soft" onClick={() => setShowHistory(true)}>
+              <Icon name="history" size={16} /> History
+            </button>
             <div className="grow" />
             <button className="icon-btn danger" aria-label="Delete note" title="Delete note" onClick={remove}>
               <Icon name="trash" />
@@ -199,6 +204,14 @@ export function NoteView({ path, version, vaultVersion, onOpenNote, onOpenCatego
         />
       ) : (
         <Prose as="article" className="prose" onClick={onClick} html={html} />
+      )}
+
+      {showHistory && (
+        <History
+          path={path}
+          onClose={() => setShowHistory(false)}
+          onRestored={() => api.note(path).then((n) => setContent(n.content))}
+        />
       )}
 
       {draft === null && <Backlinks path={path} version={vaultVersion} onOpenNote={onOpenNote} />}

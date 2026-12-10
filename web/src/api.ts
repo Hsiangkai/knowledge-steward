@@ -38,6 +38,16 @@ export interface AssistantInfo {
   providers: { id: string; name: string; available: boolean; models: { id: string; label: string }[] }[];
 }
 
+export interface Version {
+  hash: string;
+  short: string;
+  author: string;
+  date: string;
+  subject: string;
+  path: string;
+  byAssistant: boolean;
+}
+
 export interface CategoryCount {
   /** Folder path; "" is the whole library. */
   category: string;
@@ -171,6 +181,21 @@ export const api = {
   deleteAttachment: (path: string) =>
     request(`${API}/attachments?path=${q(path)}`, { method: "DELETE" }).then((r) => json<{ path: string }>(r)),
   attachmentUrl: (path: string) => `${API}/attachment?target=${q(path)}&from=`,
+  history: (path: string) => request(`${API}/history?path=${q(path)}`).then((r) => json<{ available: boolean; versions: Version[] }>(r)),
+  historyVersion: (path: string, hash: string) =>
+    request(`${API}/history/version?path=${q(path)}&hash=${q(hash)}`).then((r) => json<{ content: string; diff: string }>(r)),
+  restoreVersion: (path: string, hash: string) =>
+    request(`${API}/history/restore`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path, hash }),
+    }).then((r) => json<{ commit: string | null }>(r)),
+  undo: (hash: string) =>
+    request(`${API}/history/undo`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hash }),
+    }).then((r) => json<{ files: string[]; commit: string | null }>(r)),
   moveCategory: (from: string, to: string) =>
     request(`${API}/category/move`, {
       method: "POST",

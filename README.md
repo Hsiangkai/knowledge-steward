@@ -31,8 +31,12 @@ it keeps working in Obsidian.
 - **Attach files** to a message (paperclip, drag and drop, or paste): images, PDFs and text files, up
   to 5 per message and 20 MB each. They are stored in the vault's `attachments/` folder, so the
   assistant can read them and embed images in notes (`![[photo.png]]`).
-- Every run that changes notes is committed to the vault's git repository, so it can be undone with
-  `git revert <hash>` (the hash is shown in the chat). Only the files it wrote are committed.
+- Every run that changes notes is committed to the vault's git repository (only the files it wrote),
+  and the chat offers **Undo** for it. Undo refuses if you edited those files since, so later edits
+  are never lost.
+- **History** on each note lists its versions (yours and the assistant's, following renames), shows
+  what each one changed, and restores any of them. Notes saved, created or deleted in the app are
+  committed too.
 - It has file tools and web access only (no shell) and is confined to the vault. See [SECURITY.md](SECURITY.md).
 - Choose the provider and model in **Settings** (Claude: default, Opus, Sonnet or Haiku). Providers are
   pluggable (`server/providers.ts`); a provider is only added when its CLI can be confined to the vault.
