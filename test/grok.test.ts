@@ -101,4 +101,14 @@ describe("createGrokRunner", () => {
     ]);
     await rm(dir, { recursive: true, force: true });
   });
+
+  it("passes each raw output line to an optional observer", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ks-grok-"));
+    const bin = join(dir, "fake-grok");
+    await writeFile(bin, `#!/bin/sh\necho '{"type":"result","is_error":false,"session_id":"s","result":"ok"}'\n`, { mode: 0o755 });
+    const lines: string[] = [];
+    await createGrokRunner(dir, { bin, onLine: (l) => lines.push(l) })({ mode: "ask", prompt: "hi" }, () => {}, new AbortController().signal);
+    expect(lines).toEqual(['{"type":"result","is_error":false,"session_id":"s","result":"ok"}']);
+    await rm(dir, { recursive: true, force: true });
+  });
 });

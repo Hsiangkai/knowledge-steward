@@ -133,7 +133,14 @@ function spawnGrok(bin: string, args: string[], cwd: string, env?: Record<string
 
 export function createGrokRunner(
   vaultRoot: string,
-  opts: { bin?: string; model?: string; web?: boolean; env?: Record<string, string> } = {},
+  opts: {
+    bin?: string;
+    model?: string;
+    web?: boolean;
+    env?: Record<string, string>;
+    /** Sees every raw stream-json line (diagnostics, e.g. scripts/check-grok.ts). */
+    onLine?: (line: string) => void;
+  } = {},
 ): AssistantRunner {
   return (req, emit, signal) =>
     new Promise((resolve) => {
@@ -141,13 +148,22 @@ export function createGrokRunner(
       const child = spawnGrok(opts.bin ?? "grok", args, vaultRoot, opts.env);
       const parser = new GrokStreamParser(emit, vaultRoot);
       let stderr = "";
+      let partial = "";
       const onAbort = () => child.kill("SIGTERM");
       signal.addEventListener("abort", onAbort, { once: true });
-      child.stdout.setEncoding("utf8").on("data", (c: string) => parser.push(c));
+      child.stdout.setEncoding("utf8").on("data", (c: string) => {
+        if (opts.onLine) {
+          const lines = (partial + c).split("\n");
+          partial = lines.pop()!;
+          lines.filter((l) => l.trim()).forEach(opts.onLine);
+        }
+        parser.push(c);
+      });
       child.stderr.setEncoding("utf8").on("data", (c: string) => (stderr += c));
       child.on("error", (err) => emit({ type: "error", message: `Failed to start grok: ${err.message}` }));
       child.on("close", (code) => {
         signal.removeEventListener("abort", onAbort);
+        if (opts.onLine && partial.trim()) opts.onLine(partial);
         parser.end();
         if (!parser.done && !signal.aborted) emit({ type: "error", message: stderr.trim() || `grok exited with code ${code}` });
         resolve();
