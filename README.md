@@ -33,6 +33,10 @@ it keeps working in Obsidian.
 - It has file tools and web access only (no shell) and is confined to the vault. See [SECURITY.md](SECURITY.md).
 - Choose the provider and model in **Settings** (Claude: default, Opus, Sonnet or Haiku). Providers are
   pluggable (`server/providers.ts`); a provider is only added when its CLI can be confined to the vault.
+- **Grok (experimental, opt-in).** The [Grok CLI](https://x.ai) runs in its `strict` OS sandbox (reads
+  and writes limited to the vault) with its Claude/Codex/Cursor configuration imports switched off.
+  Run `npm run check:grok` in a normal terminal first; it verifies on your machine that Grok can write
+  in a throwaway vault but not read next to it. If it passes, set `GROK_ENABLED=1`.
 
 **Review**
 - **Generate cards** from a note, check the drafts, then review them with the FSRS algorithm
@@ -86,6 +90,7 @@ required, and the server exits with a clear message when a setting is missing or
 | `ALLOWED_EMAIL` (`AUTH=cf-access`) | unset          | Require this `Cf-Access-Authenticated-User-Email` on every request (behind Cloudflare Access) |
 | `PUBLIC_ASSET_URL` | unset      | Public URL serving the icons and `manifest.json` (see App icon) |
 | `APP_URL`      | unset          | Public URL of the app, for the exported manifest |
+| `GROK_ENABLED` / `GROK_BIN` / `GROK_MODEL` | `0` / `grok` / CLI default | Experimental Grok provider; enable only after `npm run check:grok` passes |
 | `AUTO_COMMIT`  | `1`            | Set to `0` to disable auto-commit of Claude's vault changes |
 
 ## Deployment
@@ -189,8 +194,7 @@ npm run typecheck
 
 - Render embedded notes (`![[Note]]`)
 - Rename/move notes
-- More AI providers (e.g. Codex). The Grok CLI was evaluated but, in headless mode, it reads files
-  outside the working directory and follows the user's global skills, so it can't be confined yet
+- More AI providers (e.g. Codex)
 
 ## License
 

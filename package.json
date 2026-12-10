@@ -22,7 +22,8 @@
     "start": "NODE_ENV=production tsx server/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "icons:export": "tsx scripts/export-icons.ts"
+    "icons:export": "tsx scripts/export-icons.ts",
+    "check:grok": "tsx scripts/check-grok.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
