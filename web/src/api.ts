@@ -48,6 +48,20 @@ export interface Version {
   byAssistant: boolean;
 }
 
+export interface ChatSummary {
+  id: string;
+  title: string;
+  provider?: string;
+  turns: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatRecord extends Omit<ChatSummary, "turns"> {
+  sessionId?: string;
+  turns: unknown[];
+}
+
 export interface CategoryCount {
   /** Folder path; "" is the whole library. */
   category: string;
@@ -196,6 +210,15 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ hash }),
     }).then((r) => json<{ files: string[]; commit: string | null }>(r)),
+  chats: () => request(`${API}/chats`).then((r) => json<ChatSummary[]>(r)),
+  chat: (id: string) => request(`${API}/chats/${q(id)}`).then((r) => json<ChatRecord>(r)),
+  saveChat: (id: string, body: { title: string; provider?: string; sessionId?: string; turns: unknown[] }) =>
+    request(`${API}/chats/${q(id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => json<ChatRecord>(r)),
+  deleteChat: (id: string) => request(`${API}/chats/${q(id)}`, { method: "DELETE" }).then((r) => json<{ id: string }>(r)),
   moveCategory: (from: string, to: string) =>
     request(`${API}/category/move`, {
       method: "POST",

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { api, streamClaude, type AssistantEvent, type Mode } from "./api.ts";
+import { api, streamClaude, type AssistantEvent, type ChatSummary, type Mode } from "./api.ts";
+import { timeAgo } from "./diffview.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { Prose } from "./Prose.tsx";
 import { composeAnswerNote, finalAnswer, noteTitle, suggestTitle } from "./notes.ts";
@@ -81,14 +82,25 @@ const TOOL_ICON: Record<string, IconName> = {
   WebSearch: "globe",
 };
 
+const LAST_CHAT = "ks:last-chat";
+
 const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
 
 export function ClaudePanel({ category, folders, suggestions, notePath, mode, onModeChange, onChanged, onOpenNote, onClose }: Props) {
   const ui = useUI();
-  const { name } = useAssistant();
+  const { name, info } = useAssistant();
   const [input, setInput] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [sessionId, setSessionId] = useState<string | undefined>();
+  // Persistent chats: the open chat is saved after each exchange and reopened after a reload.
+  const [chatId, setChatId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(LAST_CHAT);
+    } catch {
+      return null;
+    }
+  });
+  const [chatList, setChatList] = useState<ChatSummary[] | null>(null);
   const [busy, setBusy] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const turnsRef = useRef<HTMLDivElement>(null);
@@ -177,6 +189,7 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
   const updateLast = (fn: (t: Turn) => Turn) => setTurns((ts) => [...ts.slice(0, -1), fn(ts[ts.length - 1])]);
 
   const send = async (text = input) => {
+    if (!chatId) rememberChat(crypto.randomUUID());
     const attachments = ready;
     const prompt = text.trim() || (attachments.length ? "Look at the attached file(s) and summarize what they contain." : "");
     if (busy || uploading || (mode === "expand" ? !notePath : !prompt)) return;
@@ -275,10 +288,73 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
     }
   };
 
+  const rememberChat = (id: string | null) => {
+    setChatId(id);
+    try {
+      if (id) localStorage.setItem(LAST_CHAT, id);
+      else localStorage.removeItem(LAST_CHAT);
+    } catch {
+      // storage unavailable: the chat just won't reopen after a reload
+    }
+  };
+
+  // Reopen the last chat once on load.
+  useEffect(() => {
+    if (!chatId) return;
+    api.chat(chatId).then(
+      (c) => {
+        setTurns(c.turns as Turn[]);
+        setSessionId(c.sessionId);
+      },
+      () => rememberChat(null),
+    );
+  }, []);
+
+  // Save the open chat whenever it changes and no answer is streaming.
+  useEffect(() => {
+    if (busy || !chatId || turns.length === 0) return;
+    const t = setTimeout(() => {
+      const title = turns.find((x) => x.role === "user")?.text.slice(0, 80) || "Untitled chat";
+      api.saveChat(chatId, { title, provider: info?.provider?.id, sessionId, turns }).catch((e) => ui.toast(e.message, "error"));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [turns, busy, sessionId, chatId]);
+
   const reset = () => {
     abortRef.current?.abort();
     setTurns([]);
     setSessionId(undefined);
+    rememberChat(null);
+  };
+
+  const showChats = () => {
+    if (chatList) return setChatList(null);
+    api.chats().then(setChatList, (e) => ui.toast(e.message, "error"));
+  };
+
+  const openChat = async (id: string) => {
+    try {
+      const c = await api.chat(id);
+      abortRef.current?.abort();
+      setTurns(c.turns as Turn[]);
+      setSessionId(c.sessionId);
+      rememberChat(id);
+      setChatList(null);
+    } catch (e: any) {
+      ui.toast(e.message, "error");
+    }
+  };
+
+  const deleteChat = async (c: ChatSummary) => {
+    const ok = await ui.confirm({ title: "Delete this chat?", body: c.title, confirm: "Delete", danger: true });
+    if (!ok) return;
+    try {
+      await api.deleteChat(c.id);
+      setChatList((l) => l?.filter((x) => x.id !== c.id) ?? null);
+      if (c.id === chatId) reset();
+    } catch (e: any) {
+      ui.toast(e.message, "error");
+    }
   };
 
   return (
@@ -304,6 +380,9 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
           <span>{name}</span>
         </div>
         <div className="claude-head-actions">
+          <button className={`btn ghost sm ${chatList ? "on" : ""}`} onClick={showChats} aria-expanded={!!chatList}>
+            <Icon name="history" size={15} /> Chats
+          </button>
           {turns.length > 0 && (
             <button className="btn ghost sm" onClick={reset}>
               New chat
@@ -314,6 +393,25 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
           </button>
         </div>
       </header>
+
+      {chatList && (
+        <div className="chat-list" role="list" aria-label="Saved chats">
+          {chatList.length === 0 && <p className="muted small">No saved chats yet.</p>}
+          {chatList.map((c) => (
+            <div key={c.id} role="listitem" className={`chat-item ${c.id === chatId ? "on" : ""}`}>
+              <button className="chat-open" onClick={() => openChat(c.id)}>
+                <span className="chat-title">{c.title}</span>
+                <span className="chat-meta">
+                  {timeAgo(c.updatedAt)} · {Math.ceil(c.turns / 2)} {Math.ceil(c.turns / 2) === 1 ? "question" : "questions"}
+                </span>
+              </button>
+              <button className="icon-btn danger" aria-label={`Delete chat ${c.title}`} onClick={() => deleteChat(c)}>
+                <Icon name="trash" size={16} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="turns" ref={turnsRef}>
         {turns.length === 0 && (

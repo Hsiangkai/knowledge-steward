@@ -28,6 +28,8 @@ it keeps working in Obsidian.
 **AI assistant** (the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI)
 - **Ask** questions about your notes (it searches and cites them, and can read web pages), **create**
   notes, or **expand** the open note. Save any answer as a note.
+- **Chats are saved** in the vault (`.steward/chats/`): the open chat survives reloads, and **Chats** lists
+  earlier conversations to reopen (continuing the same AI session) or delete.
 - **Attach files** to a message (paperclip, drag and drop, or paste): images, PDFs and text files, up
   to 5 per message and 20 MB each. They are stored in the vault's `attachments/` folder, so the
   assistant can read them and embed images in notes (`![[photo.png]]`).
