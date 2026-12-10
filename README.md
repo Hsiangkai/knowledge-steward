@@ -39,6 +39,7 @@ it keeps working in Obsidian.
 - Every run that changes notes is committed to the vault's git repository (only the files it wrote),
   and the chat offers **Undo** for it. Undo refuses if you edited those files since, so later edits
   are never lost.
+- **Rename / move** a note from its page: links in other notes, its flashcards and its history follow.
 - **History** on each note lists its versions (yours and the assistant's, following renames), shows
   what each one changed, and restores any of them. Notes saved, created or deleted in the app are
   committed too.

@@ -3,7 +3,7 @@ import { api } from "./api.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { Prose } from "./Prose.tsx";
 import { parseProperties, splitFrontmatter } from "../../shared/frontmatter.ts";
-import { breadcrumbs, noteTitle } from "./notes.ts";
+import { breadcrumbs, movedNotePath, noteTitle } from "./notes.ts";
 import { Icon } from "./icons.tsx";
 import { useUI } from "./ui.tsx";
 import { NoteCards } from "./NoteCards.tsx";
@@ -23,9 +23,27 @@ interface Props {
   onCardsChanged: () => void;
   onOpenTag: (tag: string) => void;
   onOpenGraph: () => void;
+  /** All category paths, for moving the note. */
+  folders: string[];
+  /** The note was renamed or moved to `path`. */
+  onMoved: (path: string) => void;
 }
 
-export function NoteView({ path, version, vaultVersion, onOpenNote, onOpenCategory, onSaved, onDeleted, onExpand, onCardsChanged, onOpenTag, onOpenGraph }: Props) {
+export function NoteView({
+  path,
+  version,
+  vaultVersion,
+  onOpenNote,
+  onOpenCategory,
+  onSaved,
+  onDeleted,
+  onExpand,
+  onCardsChanged,
+  onOpenTag,
+  onOpenGraph,
+  folders,
+  onMoved,
+}: Props) {
   const ui = useUI();
   const assistant = useAssistant();
   const [content, setContent] = useState<string | null>(null);
@@ -80,6 +98,36 @@ export function NoteView({ path, version, vaultVersion, onOpenNote, onOpenCatego
       cancelEdit();
       onSaved();
       ui.toast("Saved");
+    } catch (e: any) {
+      ui.toast(e.message, "error");
+    }
+  };
+
+  const move = async () => {
+    const location = path.split("/").slice(0, -1).join("/");
+    const v = await ui.form({
+      title: `Rename or move "${noteTitle(path)}"`,
+      confirm: "Save",
+      fields: [
+        { name: "name", label: "Name", initial: noteTitle(path) },
+        {
+          name: "location",
+          label: "Category",
+          initial: location,
+          options: [["", "Library root"], ...folders.map((f): [string, string] => [f, f.split("/").join(" / ")])],
+        },
+      ],
+    });
+    if (!v || !v.name.trim()) return;
+    const to = movedNotePath(v.location, v.name);
+    if (to === path) return;
+    try {
+      const r = await api.moveNote(path, to);
+      onMoved(r.path);
+      const links = r.updatedNotes.filter((n) => n !== r.path).length;
+      ui.toast(
+        `Saved as ${r.path}${links ? `, updated links in ${links} ${links === 1 ? "note" : "notes"}` : ""}${r.commit ? ` (commit ${r.commit})` : ""}`,
+      );
     } catch (e: any) {
       ui.toast(e.message, "error");
     }
@@ -162,6 +210,9 @@ export function NoteView({ path, version, vaultVersion, onOpenNote, onOpenCatego
             </button>
             <button className="btn soft" onClick={() => setShowHistory(true)}>
               <Icon name="history" size={16} /> History
+            </button>
+            <button className="btn soft" onClick={move}>
+              <Icon name="move" size={16} /> Rename / move
             </button>
             <div className="grow" />
             <button className="icon-btn danger" aria-label="Delete note" title="Delete note" onClick={remove}>

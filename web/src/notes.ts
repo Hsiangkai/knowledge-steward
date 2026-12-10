@@ -110,3 +110,9 @@ export function promptSuggestions(tree: TreeNode | null): { ask: string[]; creat
     expand: ["Add worked examples", "Add a section on common pitfalls", "Link it to related notes"],
   };
 }
+
+/** The vault path for a note given a category ("" for the root) and a name, with or without .md. */
+export function movedNotePath(location: string, name: string): string {
+  const file = name.trim().replace(/\.md$/i, "") + ".md";
+  return location ? `${location}/${file}` : file;
+}

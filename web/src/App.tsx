@@ -285,6 +285,11 @@ function Shell() {
             onCardsChanged={refreshDue}
             onOpenTag={openTag}
             onOpenGraph={() => openGraph(notePath)}
+            folders={tree ? folderPaths(tree) : []}
+            onMoved={(to) => {
+              openNote(to);
+              refreshTree();
+            }}
           />
         ) : (
           <Home

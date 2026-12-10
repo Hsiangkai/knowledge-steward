@@ -221,6 +221,12 @@ export const api = {
       body: JSON.stringify(body),
     }).then((r) => json<ChatRecord>(r)),
   deleteChat: (id: string) => request(`${API}/chats/${q(id)}`, { method: "DELETE" }).then((r) => json<{ id: string }>(r)),
+  moveNote: (from: string, to: string) =>
+    request(`${API}/note/move`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to }),
+    }).then((r) => json<{ path: string; updatedNotes: string[]; cards: number; commit: string | null }>(r)),
   moveCategory: (from: string, to: string) =>
     request(`${API}/category/move`, {
       method: "POST",
