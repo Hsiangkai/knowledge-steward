@@ -511,9 +511,17 @@ export class Vault {
       throw new VaultError(`Something named "${to}" already exists`, 409);
     }
 
+    const map = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
+    return { path: to, updatedNotes: await this.moveAndRelink(from, to, map) };
+  }
+
+  /**
+   * Rename `from` to `to` on disk (file or folder), then rewrite links in every note that the move
+   * would otherwise break; `map` turns old vault paths into new ones. Returns the rewritten notes.
+   */
+  private async moveAndRelink(from: string, to: string, map: (p: string) => string): Promise<string[]> {
     const notes = await this.allNotes();
     const oldPaths = notes.map((n) => n.path);
-    const map = (p: string) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
     const newPaths = oldPaths.map(map);
 
     const parent = to.split("/").slice(0, -1).join("/");
@@ -529,7 +537,7 @@ export class Vault {
         updatedNotes.push(newPath);
       }
     }
-    return { path: to, updatedNotes };
+    return updatedNotes;
   }
 
   /** Delete a category: an empty folder is removed, one with content moves to .trash/. */
