@@ -10,6 +10,7 @@ import type { AssistantRequest, AssistantRunner, Mode } from "./assistant.ts";
 import type { AiProvider } from "./providers.ts";
 import { hasHistory, noteHistory, restoreVersion, undoCommit, versionAt } from "./history.ts";
 import type { ChatStore } from "./chats.ts";
+import type { PushStore, Subscription } from "./push.ts";
 import type { ChangeSource } from "./watcher.ts";
 import type { CardStore, Grade } from "./cards.ts";
 import type { CardGenerator } from "./cardgen.ts";
@@ -48,6 +49,8 @@ export function buildApp(opts: {
   generateCards?: CardGenerator;
   settings?: SettingsStore;
   chats?: ChatStore;
+  /** Review reminders (Web Push); absent when not configured. */
+  push?: PushStore;
   /** Records vault changes made from the UI (e.g. git commit); returns a commit id or null. */
   commit?: (files: string[], message: string) => Promise<string | null>;
   staticDir?: string;
@@ -320,6 +323,18 @@ export function buildApp(opts: {
       shares.delete(req.params.id);
       return entry.data;
     });
+
+    const push = opts.push;
+    if (push) {
+      app.get("/api/push", async () => ({ publicKey: await push.publicKey(), devices: await push.devices() }));
+      app.post<{ Body: Subscription }>("/api/push/subscribe", async (req) => ({ devices: await push.subscribe(req.body) }));
+      app.post<{ Body: { endpoint: string } }>("/api/push/unsubscribe", async (req) => ({
+        devices: await push.unsubscribe(String(req.body?.endpoint ?? "")),
+      }));
+      app.post("/api/push/test", () =>
+        push.send({ title: "Knowledge Steward", body: "Review reminders are on for this device.", url: `${base}/` }),
+      );
+    }
 
     const chats = opts.chats;
     if (chats) {

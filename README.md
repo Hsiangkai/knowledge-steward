@@ -177,6 +177,8 @@ web/ (React + Vite)  --HTTP/SSE-->  server/ (Fastify)  --fs-->        Obsidian v
 | PUT    | `/api/category/order`    | `{ parent, names }` custom order of child categories |
 | POST   | `/share`                 | Share-menu target (multipart `title`, `text`, `url`, `files`); redirects into the app |
 | GET    | `/api/share/:id`         | The shared content, once (expires after 10 minutes)  |
+| GET    | `/api/push`              | Review reminders: public key and number of devices   |
+| POST   | `/api/push/subscribe`, `/api/push/unsubscribe`, `/api/push/test` | Add or remove this device, or send a test notification |
 | GET    | `/api/chats`             | Saved assistant chats (summaries, newest first)      |
 | GET / PUT / DELETE | `/api/chats/:id` | Load, save (`{ title, provider, sessionId, turns }`) or delete a chat |
 | GET    | `/api/history`           | `?path=cat/Note.md` → `{ available, versions: [{ hash, short, author, date, subject, path, byAssistant }] }` |

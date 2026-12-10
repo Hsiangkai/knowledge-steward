@@ -16,12 +16,12 @@ afterEach(async () => {
 describe("SettingsStore", () => {
   it("returns defaults when nothing is saved", async () => {
     expect(await new SettingsStore(root).get()).toEqual(DEFAULT_SETTINGS);
-    expect(DEFAULT_SETTINGS).toEqual({ dailyCardLimit: 100, newCardsPerDay: 20, categoryOrder: {}, aiProvider: "claude", aiModel: "" });
+    expect(DEFAULT_SETTINGS).toEqual({ dailyCardLimit: 100, newCardsPerDay: 20, categoryOrder: {}, aiProvider: "claude", aiModel: "", reminderHour: -1 });
   });
 
   it("saves partial updates to .steward/settings.json and reloads them", async () => {
     const saved = await new SettingsStore(root).update({ dailyCardLimit: 30 });
-    expect(saved).toEqual({ dailyCardLimit: 30, newCardsPerDay: 20, categoryOrder: {}, aiProvider: "claude", aiModel: "" });
+    expect(saved).toEqual({ dailyCardLimit: 30, newCardsPerDay: 20, categoryOrder: {}, aiProvider: "claude", aiModel: "", reminderHour: -1 });
     expect(JSON.parse(await readFile(join(root, ".steward", "settings.json"), "utf8"))).toEqual(saved);
     expect(await new SettingsStore(root).get()).toEqual(saved);
   });
@@ -79,7 +79,7 @@ describe("applyCategoryOrder", () => {
 describe("assistant settings", () => {
   it("defaults to the Claude provider with its default model and saves choices", async () => {
     const s = new SettingsStore(root);
-    expect(await s.get()).toMatchObject({ aiProvider: "claude", aiModel: "" });
+    expect(await s.get()).toMatchObject({ aiProvider: "claude", aiModel: "", reminderHour: -1 });
     expect(await s.update({ aiModel: "sonnet" })).toMatchObject({ aiProvider: "claude", aiModel: "sonnet" });
   });
 
@@ -87,5 +87,15 @@ describe("assistant settings", () => {
     const s = new SettingsStore(root);
     await expect(s.update({ aiModel: "bad model!" } as never)).rejects.toMatchObject({ status: 400 });
     await expect(s.update({ aiProvider: 3 } as never)).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe("reminderHour", () => {
+  it("accepts -1 (off) or an hour of the day", async () => {
+    const store = new SettingsStore(root);
+    expect((await store.update({ reminderHour: 8 })).reminderHour).toBe(8);
+    expect((await store.update({ reminderHour: -1 })).reminderHour).toBe(-1);
+    await expect(store.update({ reminderHour: 24 })).rejects.toMatchObject({ status: 400 });
+    await expect(store.update({ reminderHour: 7.5 })).rejects.toMatchObject({ status: 400 });
   });
 });

@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { CardStore } from "../server/cards.ts";
 import { SettingsStore } from "../server/settings.ts";
 import { ChatStore } from "../server/chats.ts";
+import { PushStore } from "../server/push.ts";
 import type { CardGenerator, CardRequest } from "../server/cardgen.ts";
 
 let root: string;
@@ -381,9 +382,9 @@ describe("attachment route", () => {
 
 describe("settings routes", () => {
   it("GET /api/settings returns defaults and PUT saves valid changes", async () => {
-    expect((await app.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({ dailyCardLimit: 100, newCardsPerDay: 20, categoryOrder: {}, aiProvider: "claude", aiModel: "" });
+    expect((await app.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({ dailyCardLimit: 100, newCardsPerDay: 20, categoryOrder: {}, aiProvider: "claude", aiModel: "", reminderHour: -1 });
     const res = await app.inject({ method: "PUT", url: "/api/settings", payload: { newCardsPerDay: 1 } });
-    expect(res.json()).toEqual({ dailyCardLimit: 100, newCardsPerDay: 1, categoryOrder: {}, aiProvider: "claude", aiModel: "" });
+    expect(res.json()).toEqual({ dailyCardLimit: 100, newCardsPerDay: 1, categoryOrder: {}, aiProvider: "claude", aiModel: "", reminderHour: -1 });
     expect((await app.inject({ method: "PUT", url: "/api/settings", payload: { newCardsPerDay: -3 } })).statusCode).toBe(400);
   });
 
@@ -888,5 +889,33 @@ describe("share target", () => {
     } finally {
       await a.close();
     }
+  });
+});
+
+describe("push routes", () => {
+  it("gives the public key, adds and removes devices, and sends a test", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ks-push-app-"));
+    const sent: string[] = [];
+    const push = new PushStore(dir, { subject: "mailto:a@example.com", sender: async (s) => void sent.push(s.endpoint) });
+    const a = buildApp({ vault: new Vault(root), runner: fakeRunner, push });
+    try {
+      const info = (await a.inject({ method: "GET", url: "/api/push" })).json();
+      expect(info).toMatchObject({ devices: 0 });
+      expect(info.publicKey).toMatch(/^[A-Za-z0-9_-]+$/);
+      const sub = { endpoint: "https://push.example.com/1", keys: { p256dh: "k", auth: "a" } };
+      expect((await a.inject({ method: "POST", url: "/api/push/subscribe", payload: sub })).json()).toEqual({ devices: 1 });
+      expect((await a.inject({ method: "POST", url: "/api/push/test" })).json()).toEqual({ sent: 1, removed: 0 });
+      expect(sent).toEqual([sub.endpoint]);
+      const off = await a.inject({ method: "POST", url: "/api/push/unsubscribe", payload: { endpoint: sub.endpoint } });
+      expect(off.json()).toEqual({ devices: 0 });
+      expect((await a.inject({ method: "POST", url: "/api/push/subscribe", payload: { endpoint: "nope" } })).statusCode).toBe(400);
+    } finally {
+      await a.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reports reminders as unavailable without a push store", async () => {
+    expect((await app.inject({ method: "GET", url: "/api/push" })).statusCode).toBe(404);
   });
 });

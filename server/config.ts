@@ -27,6 +27,8 @@ export interface Config {
   claude: { bin: string; model?: string; tokenFile?: string };
   /** Experimental Grok provider (off unless GROK_ENABLED=1). */
   grok: { enabled: boolean; bin: string; model?: string };
+  /** Review reminders (Web Push): where keys and devices are kept, and the VAPID contact. */
+  push: { dir: string; subject: string };
 }
 
 type Env = Record<string, string | undefined>;
@@ -119,5 +121,21 @@ export function loadConfig(env: Env, home: string): Config {
       tokenFile: env.CLAUDE_TOKEN_FILE?.replace(/^~/, home) || undefined,
     },
     grok: { enabled: flag(env.GROK_ENABLED, false), bin: env.GROK_BIN || "grok", model: env.GROK_MODEL || undefined },
+    push: {
+      dir: resolve((env.PUSH_DIR || "~/.config/knowledge-steward/push").replace(/^~/, home)),
+      subject: pushSubject(env),
+    },
   };
+}
+
+/** The VAPID "subject" push services may use to contact the sender: a mailto: or https: URL. */
+function pushSubject(env: Env): string {
+  const explicit = env.PUSH_SUBJECT?.trim();
+  if (explicit) {
+    if (!/^(mailto:\S+@\S+|https:\/\/\S+)$/.test(explicit)) throw new ConfigError("PUSH_SUBJECT must be a mailto: or https: URL");
+    return explicit;
+  }
+  const app = env.APP_URL?.trim();
+  if (app?.startsWith("https://")) return new URL(app).origin;
+  return "mailto:admin@example.com";
 }

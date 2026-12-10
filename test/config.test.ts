@@ -22,7 +22,17 @@ describe("loadConfig", () => {
       ai: { web: true },
       claude: { bin: "claude", model: undefined, tokenFile: undefined },
       grok: { enabled: false, bin: "grok", model: undefined },
+      push: { dir: "/home/user/.config/knowledge-steward/push", subject: "mailto:admin@example.com" },
     });
+  });
+
+  it("keeps push keys in a private directory and names the sender", () => {
+    expect(loadConfig({ ...base, APP_URL: "https://kb.example.com/app/" }, HOME).push.subject).toBe("https://kb.example.com");
+    expect(loadConfig({ ...base, PUSH_DIR: "~/push", PUSH_SUBJECT: "mailto:me@example.org" }, HOME).push).toEqual({
+      dir: "/home/user/push",
+      subject: "mailto:me@example.org",
+    });
+    expect(() => loadConfig({ ...base, PUSH_SUBJECT: "me@example.org" }, HOME)).toThrow(ConfigError);
   });
 
   it("enables the experimental Grok provider only on request", () => {

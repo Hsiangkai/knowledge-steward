@@ -8,6 +8,7 @@ import { VaultWatcher } from "./watcher.ts";
 import { CardStore } from "./cards.ts";
 import { SettingsStore } from "./settings.ts";
 import { ChatStore } from "./chats.ts";
+import { PushStore, remindIfDue } from "./push.ts";
 import { claudeProvider, grokProvider } from "./providers.ts";
 import { ConfigError, loadConfig, loadEnvFiles, type Config } from "./config.ts";
 
@@ -39,6 +40,10 @@ if (config.claude.tokenFile) {
 const watcher = new VaultWatcher(vaultPath);
 watcher.start();
 
+const cards = new CardStore(vaultPath);
+const settings = new SettingsStore(vaultPath);
+const push = new PushStore(config.push.dir, { subject: config.push.subject });
+
 const app = buildApp({
   vault: new Vault(vaultPath),
   providers: [
@@ -49,9 +54,10 @@ const app = buildApp({
   ],
   wrapRunner: config.autoCommit ? (runner, provider) => withAutoCommit(runner, vaultPath, provider.name) : undefined,
   watcher,
-  cards: new CardStore(vaultPath),
-  settings: new SettingsStore(vaultPath),
+  cards,
+  settings,
   chats: new ChatStore(vaultPath),
+  push,
   commit: config.autoCommit ? (files, message) => gitCommit(vaultPath, files, message) : undefined,
   basePath: config.basePath,
   publicAssetUrl: config.publicAssetUrl,
@@ -61,6 +67,18 @@ const app = buildApp({
 });
 
 await app.listen({ port: config.port, host: config.host });
+
+// Daily review reminder: checked every minute, sent once a day at the hour chosen in Settings.
+const reminders = {
+  push,
+  reminderHour: async () => (await settings.get()).reminderHour,
+  dueCount: async () => {
+    const { counts } = await cards.queue(undefined, await settings.get());
+    return counts.due + counts.new;
+  },
+  appUrl: `${config.basePath}/`,
+};
+setInterval(() => remindIfDue(reminders).catch((e) => console.error("review reminder failed:", e)), 60_000).unref();
 console.log(
   `knowledge-steward: mode=${mode} env=[${envFiles.join(", ") || "none"}] vault=${vaultPath}` +
     ` auth=${config.auth.mode} auto-commit=${config.autoCommit} web=${config.ai.web}` +

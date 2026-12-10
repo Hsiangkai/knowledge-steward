@@ -12,9 +12,11 @@ export interface Settings {
   /** AI provider id (see server/providers.ts) and model ("" = the provider's default). */
   aiProvider: string;
   aiModel: string;
+  /** Hour of the day (server time) for the daily review reminder; -1 = off. */
+  reminderHour: number;
 }
 
-export const DEFAULT_SETTINGS: Settings = { dailyCardLimit: 100, newCardsPerDay: 20, categoryOrder: {}, aiProvider: "claude", aiModel: "" };
+export const DEFAULT_SETTINGS: Settings = { dailyCardLimit: 100, newCardsPerDay: 20, categoryOrder: {}, aiProvider: "claude", aiModel: "", reminderHour: -1 };
 
 const NUMERIC: (keyof Settings)[] = ["dailyCardLimit", "newCardsPerDay"];
 const IDS: (keyof Settings)[] = ["aiProvider", "aiModel"];
@@ -55,6 +57,12 @@ export class SettingsStore {
       if (IDS.includes(key as keyof Settings)) {
         if (typeof value !== "string" || !ID.test(value) || (key === "aiProvider" && !value)) {
           throw new VaultError(`${key} must be a short id (letters, digits, . _ : -)`);
+        }
+        continue;
+      }
+      if (key === "reminderHour") {
+        if (!Number.isInteger(value) || (value as number) < -1 || (value as number) > 23) {
+          throw new VaultError("reminderHour must be -1 (off) or an hour from 0 to 23");
         }
         continue;
       }
