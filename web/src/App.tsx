@@ -166,13 +166,17 @@ function Shell() {
     setView("claude");
   };
 
-  // Opened from the system Share menu: hand the shared content to the assistant once.
+  // Opened from the system Share menu (?share=) or a review reminder (?review=1).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const shareId = params.get("share");
-    if (!shareId) return;
+    const review = params.has("review");
+    if (!shareId && !review) return;
     params.delete("share");
+    params.delete("review");
     window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+    if (review) openReview();
+    if (!shareId) return;
     api.share(shareId).then(
       (shared) => {
         if (shared.skipped?.length) ui.toast(`Skipped unsupported files: ${shared.skipped.join(", ")}`, "error");

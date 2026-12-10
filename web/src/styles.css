@@ -875,3 +875,4 @@ button.tag:hover { background: color-mix(in srgb, var(--accent) 22%, var(--accen
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.setting-buttons { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }

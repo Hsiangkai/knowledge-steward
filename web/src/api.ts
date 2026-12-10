@@ -75,6 +75,8 @@ export interface Settings {
   newCardsPerDay: number;
   aiProvider: string;
   aiModel: string;
+  /** Hour of the daily review reminder (server time); -1 = off. */
+  reminderHour: number;
 }
 
 export interface NoteRef {
@@ -212,6 +214,20 @@ export const api = {
       body: JSON.stringify({ hash }),
     }).then((r) => json<{ files: string[]; commit: string | null }>(r)),
   share: (id: string) => request(`${API}/share/${q(id)}`).then((r) => json<SharedItem>(r)),
+  push: () => request(`${API}/push`).then((r) => json<{ publicKey: string; devices: number }>(r)),
+  pushSubscribe: (sub: PushSubscriptionJSON) =>
+    request(`${API}/push/subscribe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(sub),
+    }).then((r) => json<{ devices: number }>(r)),
+  pushUnsubscribe: (endpoint: string) =>
+    request(`${API}/push/unsubscribe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint }),
+    }).then((r) => json<{ devices: number }>(r)),
+  pushTest: () => request(`${API}/push/test`, { method: "POST" }).then((r) => json<{ sent: number; removed: number }>(r)),
   chats: () => request(`${API}/chats`).then((r) => json<ChatSummary[]>(r)),
   chat: (id: string) => request(`${API}/chats/${q(id)}`).then((r) => json<ChatRecord>(r)),
   saveChat: (id: string, body: { title: string; provider?: string; sessionId?: string; turns: unknown[] }) =>

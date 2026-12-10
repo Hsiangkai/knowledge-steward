@@ -3,6 +3,7 @@ import { api, type Settings as SettingsData } from "./api.ts";
 import { Icon } from "./icons.tsx";
 import { useUI } from "./ui.tsx";
 import { useAssistant } from "./assistant.tsx";
+import { deviceSubscribed, hourLabel, needsInstall, pushSupported, subscribeDevice, unsubscribeDevice } from "./push.ts";
 
 interface Props {
   /** Called after saving, so due counts and the assistant name can refresh. */
@@ -50,6 +51,7 @@ export function Settings({ onSaved }: Props) {
       <h1 className="display settings-title">Settings</h1>
       <AssistantSection saved={saved} onSaved={(s) => (setSaved(s), onSaved())} />
       <ReviewSection saved={saved} onSaved={(s) => (setSaved(s), onSaved())} />
+      <RemindersSection saved={saved} onSaved={(s) => (setSaved(s), onSaved())} />
     </div>
   );
 }
@@ -189,6 +191,117 @@ function ReviewSection({ saved, onSaved }: { saved: SettingsData; onSaved: (s: S
           <button className="btn ghost" onClick={() => setDraft(initial())}>
             Cancel
           </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RemindersSection({ saved, onSaved }: { saved: SettingsData; onSaved: (s: SettingsData) => void }) {
+  const ui = useUI();
+  // null: the server has no push support; undefined: still loading.
+  const [devices, setDevices] = useState<number | null | undefined>();
+  const [here, setHere] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.push().then(
+      (p) => setDevices(p.devices),
+      () => setDevices(null),
+    );
+    deviceSubscribed().then(setHere, () => setHere(false));
+  }, []);
+
+  if (devices === null) return null;
+
+  const act = async (action: () => Promise<string | void>) => {
+    setBusy(true);
+    try {
+      const message = await action();
+      if (message) ui.toast(message);
+    } catch (e: any) {
+      ui.toast(e.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setHour = (hour: number) =>
+    act(async () => {
+      onSaved(await api.saveSettings({ reminderHour: hour }));
+      return hour < 0 ? "Reminders turned off" : `Reminder set for ${hourLabel(hour)}`;
+    });
+
+  const toggleDevice = () =>
+    act(async () => {
+      if (here) {
+        await unsubscribeDevice();
+        setHere(false);
+        setDevices((await api.push()).devices);
+        return "This device won't get reminders";
+      }
+      await subscribeDevice();
+      setHere(true);
+      setDevices((await api.push()).devices);
+      return "This device will get reminders";
+    });
+
+  const test = () =>
+    act(async () => {
+      const r = await api.pushTest();
+      return r.sent ? `Sent a test to ${r.sent} ${r.sent === 1 ? "device" : "devices"}` : "No devices to notify";
+    });
+
+  const supported = pushSupported();
+
+  return (
+    <section className="settings-group">
+      <h2>
+        <Icon name="cards" /> Reminders
+      </h2>
+      <label className="setting">
+        <span className="setting-text">
+          <span className="setting-label">Daily review reminder</span>
+          <span className="setting-help">A notification when cards are due, once a day at this time (the server's time zone).</span>
+        </span>
+        <select
+          className="setting-select"
+          value={saved.reminderHour}
+          disabled={busy}
+          onChange={(e) => setHour(Number(e.target.value))}
+        >
+          <option value={-1}>Off</option>
+          {Array.from({ length: 24 }, (_, h) => (
+            <option key={h} value={h}>
+              {hourLabel(h)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="setting">
+        <span className="setting-text">
+          <span className="setting-label">This device</span>
+          <span className="setting-help">
+            {!supported
+              ? needsInstall()
+                ? "On iPhone and iPad, add this app to the Home Screen (Share → Add to Home Screen) and open it from there to turn on reminders."
+                : "This browser doesn't support notifications from web apps."
+              : here
+                ? `Gets reminders. ${devices ?? 0} ${devices === 1 ? "device is" : "devices are"} signed up in total.`
+                : `Doesn't get reminders${devices ? ` (${devices} other ${devices === 1 ? "device does" : "devices do"})` : ""}.`}
+          </span>
+        </span>
+        {supported && (
+          <span className="setting-buttons">
+            <button className={`btn ${here ? "ghost" : "primary"} sm`} disabled={busy} onClick={toggleDevice}>
+              {here ? "Turn off" : "Turn on"}
+            </button>
+            {!!devices && (
+              <button className="btn soft sm" disabled={busy} onClick={test}>
+                Send test
+              </button>
+            )}
+          </span>
         )}
       </div>
     </section>
