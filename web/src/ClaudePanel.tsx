@@ -21,6 +21,9 @@ interface Props {
   onChanged: (files: string[], opened: boolean) => void;
   onOpenNote: (path: string) => void;
   onClose: () => void;
+  /** Content shared to the app (Share menu): pre-fills the message and attachments once. */
+  prefill?: { prompt: string; attachments: string[] } | null;
+  onPrefillUsed?: () => void;
 }
 
 /** Claude output in arrival order, so tool calls appear between the text they separate. */
@@ -86,7 +89,19 @@ const LAST_CHAT = "ks:last-chat";
 
 const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
 
-export function ClaudePanel({ category, folders, suggestions, notePath, mode, onModeChange, onChanged, onOpenNote, onClose }: Props) {
+export function ClaudePanel({
+  category,
+  folders,
+  suggestions,
+  notePath,
+  mode,
+  onModeChange,
+  onChanged,
+  onOpenNote,
+  onClose,
+  prefill,
+  onPrefillUsed,
+}: Props) {
   const ui = useUI();
   const { name, info } = useAssistant();
   const [input, setInput] = useState("");
@@ -183,6 +198,16 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
     setFiles((fs) => fs.filter((x) => x.id !== f.id));
     if (f.path) api.deleteAttachment(f.path).catch(() => {});
   };
+
+  useEffect(() => {
+    if (!prefill) return;
+    setInput(prefill.prompt);
+    setFiles(
+      prefill.attachments.map((path) => ({ id: nextFileId.current++, name: path.split("/").pop()!, size: 0, path, uploading: false })),
+    );
+    onPrefillUsed?.();
+    inputRef.current?.focus();
+  }, [prefill]);
 
   const canSend = !busy && !uploading && (mode === "expand" ? !!notePath : !!input.trim() || ready.length > 0);
 
@@ -535,7 +560,7 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
               <span key={f.id} className={`attachment ${f.uploading ? "uploading" : ""}`}>
                 {f.preview ? <img src={f.preview} alt="" /> : <Icon name="file" size={16} />}
                 <span className="attachment-name">{f.name}</span>
-                <span className="attachment-size">{f.uploading ? "Uploading…" : fileSize(f.size)}</span>
+                <span className="attachment-size">{f.uploading ? "Uploading…" : f.size ? fileSize(f.size) : "shared"}</span>
                 <button aria-label={`Remove ${f.name}`} onClick={() => removeFile(f)}>
                   <Icon name="close" size={14} />
                 </button>

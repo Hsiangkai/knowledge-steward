@@ -15,6 +15,7 @@ import { AssistantProvider, useAssistant } from "./assistant.tsx";
 import { Icon } from "./icons.tsx";
 import { UIProvider, useUI } from "./ui.tsx";
 import { folderPaths, promptSuggestions } from "./notes.ts";
+import { sharePrompt } from "./share.ts";
 
 /** Which pane is shown on narrow screens; wide screens show all panes at once. */
 type View = "library" | "note" | "claude";
@@ -54,6 +55,7 @@ function Shell() {
   const [view, setView] = useState<View>("note");
   const [claudeOpen, setClaudeOpen] = useState(() => window.matchMedia("(min-width: 1280px)").matches);
   const [mode, setMode] = useState<Mode>("ask");
+  const [prefill, setPrefill] = useState<{ prompt: string; attachments: string[] } | null>(null);
   /** What the main pane shows: the open note (or Home), or the review session. */
   const [page, setPage] = useState<"main" | "review" | "tags" | "stats" | "graph" | "settings">("main");
   const [graphFocus, setGraphFocus] = useState<string | null>(null);
@@ -163,6 +165,23 @@ function Shell() {
     setClaudeOpen(true);
     setView("claude");
   };
+
+  // Opened from the system Share menu: hand the shared content to the assistant once.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const shareId = params.get("share");
+    if (!shareId) return;
+    params.delete("share");
+    window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+    api.share(shareId).then(
+      (shared) => {
+        if (shared.skipped?.length) ui.toast(`Skipped unsupported files: ${shared.skipped.join(", ")}`, "error");
+        setPrefill({ prompt: sharePrompt(shared), attachments: shared.attachments });
+        openClaude("create");
+      },
+      (e) => ui.toast(e.message, "error"),
+    );
+  }, []);
 
   const onClaudeChanged = (files: string[], opened: boolean) => {
     refreshTree();
@@ -283,6 +302,8 @@ function Shell() {
         category={category}
         folders={tree ? folderPaths(tree) : []}
         suggestions={promptSuggestions(tree)}
+        prefill={prefill}
+        onPrefillUsed={() => setPrefill(null)}
         notePath={notePath}
         mode={mode}
         onModeChange={setMode}

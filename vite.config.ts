@@ -14,7 +14,8 @@ export default defineConfig(({ mode }) => {
     build: { outDir: "../dist", emptyOutDir: true },
     server: {
       host: "127.0.0.1",
-      proxy: { "/api": env.API_TARGET ?? "http://127.0.0.1:3141" },
+      // The API, plus the Share-menu target (POST /share), live on the server.
+      proxy: Object.fromEntries(["/api", "/share"].map((p) => [p, env.API_TARGET ?? "http://127.0.0.1:3141"])),
     },
   };
 });

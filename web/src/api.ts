@@ -138,6 +138,7 @@ export type AssistantEvent =
 
 import { request } from "./http.ts";
 import type { GraphData } from "./graph.ts";
+import type { SharedItem } from "./share.ts";
 
 export interface Account {
   email: string | null;
@@ -210,6 +211,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ hash }),
     }).then((r) => json<{ files: string[]; commit: string | null }>(r)),
+  share: (id: string) => request(`${API}/share/${q(id)}`).then((r) => json<SharedItem>(r)),
   chats: () => request(`${API}/chats`).then((r) => json<ChatSummary[]>(r)),
   chat: (id: string) => request(`${API}/chats/${q(id)}`).then((r) => json<ChatRecord>(r)),
   saveChat: (id: string, body: { title: string; provider?: string; sessionId?: string; turns: unknown[] }) =>

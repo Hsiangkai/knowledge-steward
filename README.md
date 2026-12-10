@@ -28,6 +28,9 @@ it keeps working in Obsidian.
 **AI assistant** (the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI)
 - **Ask** questions about your notes (it searches and cites them, and can read web pages), **create**
   notes, or **expand** the open note. Save any answer as a note.
+- **Share to Knowledge Steward** (Android): once the app is installed to the home screen, it appears in
+  the system Share menu. A shared page, text, photo or PDF opens the assistant with "Make a note from
+  this…" pre-filled and the files attached. (iOS Safari doesn't support sharing into web apps.)
 - **Chats are saved** in the vault (`.steward/chats/`): the open chat survives reloads, and **Chats** lists
   earlier conversations to reopen (continuing the same AI session) or delete.
 - **Attach files** to a message (paperclip, drag and drop, or paste): images, PDFs and text files, up
@@ -170,6 +173,8 @@ web/ (React + Vite)  --HTTP/SSE-->  server/ (Fastify)  --fs-->        Obsidian v
 | POST   | `/api/category/move`     | `{ from, to }` rename/move; `{ path, updatedNotes, cards, commit }` |
 | DELETE | `/api/category`          | `?path=cat` (empty: removed; otherwise to `.trash/`) |
 | PUT    | `/api/category/order`    | `{ parent, names }` custom order of child categories |
+| POST   | `/share`                 | Share-menu target (multipart `title`, `text`, `url`, `files`); redirects into the app |
+| GET    | `/api/share/:id`         | The shared content, once (expires after 10 minutes)  |
 | GET    | `/api/chats`             | Saved assistant chats (summaries, newest first)      |
 | GET / PUT / DELETE | `/api/chats/:id` | Load, save (`{ title, provider, sessionId, turns }`) or delete a chat |
 | GET    | `/api/history`           | `?path=cat/Note.md` → `{ available, versions: [{ hash, short, author, date, subject, path, byAssistant }] }` |
