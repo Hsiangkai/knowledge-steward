@@ -171,6 +171,7 @@ web/ (React + Vite)  --HTTP/SSE-->  server/ (Fastify)  --fs-->        Obsidian v
 | DELETE | `/api/note`              | `?path=cat/Note.md` (moves to `.trash/`)             |
 | POST   | `/api/category`          | `{ path }`                                           |
 | POST   | `/api/category/move`     | `{ from, to }` rename/move; `{ path, updatedNotes, cards, commit }` |
+| POST   | `/api/note/move`         | Rename or move a note (`{ from, to }`); fixes links and cards, commits |
 | DELETE | `/api/category`          | `?path=cat` (empty: removed; otherwise to `.trash/`) |
 | PUT    | `/api/category/order`    | `{ parent, names }` custom order of child categories |
 | POST   | `/share`                 | Share-menu target (multipart `title`, `text`, `url`, `files`); redirects into the app |

@@ -440,6 +440,24 @@ describe("category management routes", () => {
     expect(tree.children.map((c: { name: string }) => c.name)).toEqual(["compiler", "app", "Inbox"]);
   });
 
+  it("POST /api/note/move renames a note, fixes links and cards, and commits", async () => {
+    await cards.add("mlir/Dialects.md", [{ front: "Q", back: "A" }]);
+    const res = await managed.inject({ method: "POST", url: "/api/note/move", payload: { from: "mlir/Dialects.md", to: "app/MLIR Dialects.md" } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ path: "app/MLIR Dialects.md", updatedNotes: ["Inbox.md"], cards: 1, commit: "abc1234" });
+    expect(await readFile(join(root, "Inbox.md"), "utf8")).toBe("See [[app/MLIR Dialects]].");
+    expect((await cards.list())[0].notePath).toBe("app/MLIR Dialects.md");
+    expect(commits).toEqual([
+      { files: ["mlir/Dialects.md", "app/MLIR Dialects.md", "Inbox.md"], message: "Move mlir/Dialects.md -> app/MLIR Dialects.md" },
+    ]);
+  });
+
+  it("POST /api/note/move refuses to overwrite", async () => {
+    const res = await managed.inject({ method: "POST", url: "/api/note/move", payload: { from: "mlir/Dialects.md", to: "Inbox.md" } });
+    expect(res.statusCode).toBe(409);
+    expect(commits).toEqual([]);
+  });
+
   it("DELETE /api/category trashes a category, forgets its order and commits", async () => {
     await settings.setCategoryOrder("", ["app", "mlir"]);
     const res = await managed.inject({ method: "DELETE", url: "/api/category?path=mlir" });

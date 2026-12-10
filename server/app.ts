@@ -250,6 +250,14 @@ export function buildApp(opts: {
       return { ...moved, cards: cardCount, commit };
     });
 
+    app.post<{ Body: { from: string; to: string } }>("/api/note/move", async (req) => {
+      const { from = "", to = "" } = req.body ?? {};
+      const moved = await vault.moveNote(from, to);
+      const cardCount = (await opts.cards?.moveNote(from, moved.path)) ?? 0;
+      const commit = await tryCommit([from, moved.path, ...moved.updatedNotes.filter((n) => n !== moved.path)], `Move ${from} -> ${moved.path}`);
+      return { ...moved, cards: cardCount, commit };
+    });
+
     app.delete<{ Querystring: { path: string } }>("/api/category", async (req) => {
       const result = await vault.deleteFolder(req.query.path ?? "");
       await opts.settings?.removeCategory(result.path);
