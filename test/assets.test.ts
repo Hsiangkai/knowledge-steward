@@ -30,3 +30,24 @@ describe("rewriteIndexHtml", () => {
     expect(out).not.toContain('href="icons/');
   });
 });
+
+describe("buildManifest share target", () => {
+  it("registers the app as a share target for text, links and files", () => {
+    const m = buildManifest({ startUrl: "/kb/", iconBase: "../icons/", shareAction: "../share" });
+    expect(m.share_target).toEqual({
+      action: "../share",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: {
+        title: "title",
+        text: "text",
+        url: "url",
+        files: [{ name: "files", accept: ["image/*", "application/pdf", "text/*", ".md", ".csv", ".json"] }],
+      },
+    });
+  });
+
+  it("omits the share target when no action is given", () => {
+    expect(buildManifest({ startUrl: "/", iconBase: "icons/" }).share_target).toBeUndefined();
+  });
+});

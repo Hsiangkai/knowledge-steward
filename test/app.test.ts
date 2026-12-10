@@ -816,3 +816,59 @@ describe("chat routes", () => {
     expect((await chats.inject({ method: "PUT", url: "/api/chats/nope", payload: { title: "x", turns: [] } })).statusCode).toBe(400);
   });
 });
+
+describe("share target", () => {
+  const boundary = "----ksboundary";
+  const multipart = (parts: { name: string; value: string; filename?: string; type?: string }[]) =>
+    parts
+      .map(
+        (p) =>
+          `--${boundary}\r\nContent-Disposition: form-data; name="${p.name}"${p.filename ? `; filename="${p.filename}"` : ""}\r\n` +
+          (p.type ? `Content-Type: ${p.type}\r\n` : "") +
+          `\r\n${p.value}\r\n`,
+      )
+      .join("") + `--${boundary}--\r\n`;
+  const share = (a: FastifyInstance, body: string, headers: Record<string, string> = {}) =>
+    a.inject({ method: "POST", url: "/kb/share", headers: { "content-type": `multipart/form-data; boundary=${boundary}`, ...headers }, payload: body });
+
+  it("saves shared files, redirects into the app, and hands the share over once", async () => {
+    const a = buildApp({ vault: new Vault(root), runner: fakeRunner, basePath: "/kb" });
+    try {
+      const res = await share(
+        a,
+        multipart([
+          { name: "title", value: "A page" },
+          { name: "text", value: "Worth keeping" },
+          { name: "url", value: "https://example.com/post" },
+          { name: "files", value: "shared text", filename: "clip.txt", type: "text/plain" },
+        ]),
+      );
+      expect(res.statusCode).toBe(303);
+      const token = new URL(String(res.headers.location), "http://x").searchParams.get("share")!;
+      expect(String(res.headers.location)).toMatch(/^\/kb\/\?share=/);
+      const got = (await a.inject({ method: "GET", url: `/kb/api/share/${token}` })).json();
+      expect(got).toEqual({ title: "A page", text: "Worth keeping", url: "https://example.com/post", attachments: ["attachments/clip.txt"] });
+      expect(await readFile(join(root, "attachments", "clip.txt"), "utf8")).toBe("shared text");
+      expect((await a.inject({ method: "GET", url: `/kb/api/share/${token}` })).statusCode).toBe(404);
+    } finally {
+      await a.close();
+    }
+  });
+
+  it("skips unsupported files and requires sign-in with token auth", async () => {
+    const a = buildApp({ vault: new Vault(root), runner: fakeRunner, basePath: "/kb", authToken: "correct-horse-battery-staple" });
+    try {
+      const denied = await share(a, multipart([{ name: "text", value: "x" }]));
+      expect(denied.statusCode).toBe(303);
+      expect(String(denied.headers.location)).toBe("/kb/");
+      const ok = await share(a, multipart([{ name: "text", value: "x" }, { name: "files", value: "x", filename: "run.sh", type: "text/x-sh" }]), {
+        authorization: "Bearer correct-horse-battery-staple",
+      });
+      const token = new URL(String(ok.headers.location), "http://x").searchParams.get("share")!;
+      const got = (await a.inject({ method: "GET", url: `/kb/api/share/${token}`, headers: { authorization: "Bearer correct-horse-battery-staple" } })).json();
+      expect(got).toMatchObject({ text: "x", attachments: [], skipped: ["run.sh"] });
+    } finally {
+      await a.close();
+    }
+  });
+});

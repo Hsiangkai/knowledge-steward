@@ -22,5 +22,5 @@ if (!dir || !assetUrl || !appUrl) {
 const icons = join(root, "web", "public", "icons");
 mkdirSync(dir, { recursive: true });
 for (const file of readdirSync(icons)) copyFileSync(join(icons, file), join(dir, file));
-writeFileSync(join(dir, "manifest.json"), JSON.stringify(buildManifest({ startUrl: appUrl, iconBase: assetUrl }), null, 2) + "\n");
+writeFileSync(join(dir, "manifest.json"), JSON.stringify(buildManifest({ startUrl: appUrl, iconBase: assetUrl, shareAction: `${appUrl.replace(/\/*$/, "/")}share` }), null, 2) + "\n");
 console.log(`Exported icons and manifest.json to ${dir} (serve it at ${assetUrl}).`);

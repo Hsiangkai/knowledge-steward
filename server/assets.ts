@@ -8,11 +8,33 @@ export interface Manifest {
   background_color: string;
   theme_color: string;
   icons: { src: string; sizes: string; type: string; purpose: string }[];
+  /** Lets an installed app appear in the system Share menu (Android). */
+  share_target?: {
+    action: string;
+    method: "POST";
+    enctype: "multipart/form-data";
+    params: { title: string; text: string; url: string; files: { name: string; accept: string[] }[] };
+  };
 }
 
 /** Web app manifest; `iconBase` is where icon files live, relative to the manifest or absolute. */
-export function buildManifest(o: { startUrl: string; iconBase: string }): Manifest {
+export function buildManifest(o: { startUrl: string; iconBase: string; shareAction?: string }): Manifest {
   return {
+    ...(o.shareAction
+      ? {
+          share_target: {
+            action: o.shareAction,
+            method: "POST" as const,
+            enctype: "multipart/form-data" as const,
+            params: {
+              title: "title",
+              text: "text",
+              url: "url",
+              files: [{ name: "files", accept: ["image/*", "application/pdf", "text/*", ".md", ".csv", ".json"] }],
+            },
+          },
+        }
+      : {}),
     name: "Knowledge Steward",
     short_name: "Knowledge",
     description: "Browse, grow and review your Obsidian knowledge base with an AI assistant.",

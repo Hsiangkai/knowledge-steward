@@ -1,7 +1,8 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import fastifyStatic from "@fastify/static";
+import fastifyMultipart from "@fastify/multipart";
 import { existsSync } from "node:fs";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { createReadStream, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { IMAGE_TYPES, Vault, VaultError } from "./vault.ts";
@@ -85,6 +86,9 @@ export function buildApp(opts: {
     done(null, body),
   );
 
+  // Shared content from the system Share menu arrives as multipart/form-data (see POST /share).
+  app.register(fastifyMultipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: MAX_ATTACHMENTS, fields: 10 } });
+
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof VaultError) return reply.status(err.status).send({ error: err.message });
     const status = (err as { statusCode?: number }).statusCode ?? 500;
@@ -138,7 +142,9 @@ export function buildApp(opts: {
   app.register(async (r) => routes(r), { prefix: base });
 
   app.get(`${base}/api/manifest.webmanifest`, (_req, reply) =>
-    reply.type("application/manifest+json").send(buildManifest({ startUrl: `${base}/`, iconBase: "../icons/" })),
+    reply
+      .type("application/manifest+json")
+      .send(buildManifest({ startUrl: `${base}/`, iconBase: "../icons/", shareAction: "../share" })),
   );
 
   if (opts.staticDir && existsSync(opts.staticDir)) {
@@ -270,6 +276,42 @@ export function buildApp(opts: {
     app.get("/api/stats/notes", () => vault.stats());
 
     app.get("/api/graph", () => vault.graph());
+
+    // Share target: the installed app receives text, links and files from the system Share menu,
+    // saves the files as attachments, and hands everything to the assistant composer once.
+    const shares = new Map<string, { at: number; data: Record<string, unknown> }>();
+    app.post("/share", async (req, reply) => {
+      if (token && !signedIn(req)) return reply.redirect(`${base}/`, 303);
+      const fields: Record<string, string> = {};
+      const attachments: string[] = [];
+      const skipped: string[] = [];
+      for await (const part of req.parts()) {
+        if (part.type === "field") {
+          if (["title", "text", "url"].includes(part.fieldname)) fields[part.fieldname] = String(part.value ?? "").slice(0, 10_000);
+          continue;
+        }
+        const data = await part.toBuffer();
+        try {
+          attachments.push(await vault.saveAttachment(part.filename, data));
+        } catch (e) {
+          if (!(e instanceof VaultError)) throw e;
+          skipped.push(part.filename);
+        }
+      }
+      if (attachments.length) await tryCommit(attachments, `Add shared ${attachments.length === 1 ? "file" : "files"}`);
+      const now = Date.now();
+      for (const [k, v] of shares) if (now - v.at > 10 * 60_000) shares.delete(k);
+      const id = randomUUID();
+      shares.set(id, { at: now, data: { ...fields, attachments, ...(skipped.length ? { skipped } : {}) } });
+      return reply.redirect(`${base}/?share=${id}`, 303);
+    });
+
+    app.get<{ Params: { id: string } }>("/api/share/:id", (req, reply) => {
+      const entry = shares.get(req.params.id);
+      if (!entry) return reply.status(404).send({ error: "This share has expired" });
+      shares.delete(req.params.id);
+      return entry.data;
+    });
 
     const chats = opts.chats;
     if (chats) {
