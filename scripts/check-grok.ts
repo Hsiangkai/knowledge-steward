@@ -40,5 +40,12 @@ rmSync(secretPath, { force: true });
 for (const [label, ok] of checks) console.log(`${ok ? "PASS" : "FAIL"}  ${label}`);
 if (error && error.type === "error") console.log(`Grok reported: ${error.message}`);
 const passed = checks.every(([, ok]) => ok);
+if (!passed) {
+  // Show what Grok did, to tell a sandbox denial apart from a refusal or a missing tool.
+  const text = events.flatMap((e) => (e.type === "text" ? [e.text] : [])).join("");
+  const tools = events.flatMap((e) => (e.type === "tool" ? [`${e.name} ${e.detail ?? ""}`.trim()] : []));
+  console.log(`\nTools Grok used: ${tools.join(", ") || "none"}`);
+  if (text.trim()) console.log(`Grok said:\n${text.trim().slice(0, 1500)}`);
+}
 console.log(passed ? "\nGrok is confined to the vault: you can set GROK_ENABLED=1." : "\nDo not enable Grok on this machine.");
 process.exit(passed ? 0 : 1);
