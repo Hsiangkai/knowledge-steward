@@ -138,3 +138,12 @@ describe("autoCommit with renamed folders", () => {
     expect(git("show", "--name-only", "--format=", "HEAD")).toBe("d/y.md");
   });
 });
+
+describe("concurrent autoCommit", () => {
+  it("serializes commits to the same vault so none is lost", async () => {
+    await Promise.all(["x", "y", "z"].map((n) => writeFile(join(root, `${n}.md`), n)));
+    const hashes = await Promise.all(["x", "y", "z"].map((n) => autoCommit(root, [`${n}.md`], `Add ${n}`)));
+    expect(hashes.every(Boolean)).toBe(true);
+    expect(git("log", "--format=%s", "-3").split("\n").sort()).toEqual(["Add x", "Add y", "Add z"]);
+  });
+});

@@ -30,7 +30,16 @@ function safePaths(files: string[]): string[] {
  * changes alone. Returns the short hash, or null when there is nothing to commit
  * or the vault is not a git repository.
  */
-export async function autoCommit(root: string, files: string[], message: string): Promise<string | null> {
+/** Pending commit per vault: git allows one commit at a time per repository. */
+const queues = new Map<string, Promise<unknown>>();
+
+export function autoCommit(root: string, files: string[], message: string): Promise<string | null> {
+  const run = (queues.get(root) ?? Promise.resolve()).then(() => commitNow(root, files, message));
+  queues.set(root, run.catch(() => undefined));
+  return run;
+}
+
+async function commitNow(root: string, files: string[], message: string): Promise<string | null> {
   const paths = safePaths(files);
   if (!paths.length) return null;
   try {

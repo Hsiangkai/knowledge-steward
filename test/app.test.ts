@@ -701,3 +701,32 @@ describe("provider fallback", () => {
     }
   });
 });
+
+describe("commit queue", () => {
+  it("runs vault commits one at a time", async () => {
+    let running = 0;
+    let maxRunning = 0;
+    const committed: string[] = [];
+    const a = buildApp({
+      vault: new Vault(root),
+      runner: fakeRunner,
+      commit: async (files) => {
+        running++;
+        maxRunning = Math.max(maxRunning, running);
+        await new Promise((r) => setTimeout(r, 20));
+        committed.push(files[0]);
+        running--;
+        return "abc";
+      },
+    });
+    try {
+      const upload = (name: string) =>
+        a.inject({ method: "POST", url: `/api/attachments?name=${name}`, headers: { "content-type": "application/octet-stream" }, payload: Buffer.from(name) });
+      await Promise.all([upload("a.txt"), upload("b.txt"), upload("c.txt")]);
+      expect(maxRunning).toBe(1);
+      expect(committed.sort()).toEqual(["attachments/a.txt", "attachments/b.txt", "attachments/c.txt"]);
+    } finally {
+      await a.close();
+    }
+  });
+});

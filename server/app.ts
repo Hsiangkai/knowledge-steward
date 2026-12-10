@@ -196,9 +196,13 @@ export function buildApp(opts: {
       trashedTo: await vault.trashNote(req.query.path ?? ""),
     }));
 
+    let commitQueue: Promise<unknown> = Promise.resolve();
     const tryCommit = async (files: string[], message: string) => {
+      // One vault commit at a time (e.g. several uploads at once).
+      const run = commitQueue.then(() => opts.commit?.(files, message));
+      commitQueue = run.catch(() => undefined);
       try {
-        return (await opts.commit?.(files, message)) ?? null;
+        return (await run) ?? null;
       } catch (e) {
         logWarning(`commit failed: ${(e as Error).message}`);
         return null;
