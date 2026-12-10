@@ -209,6 +209,15 @@ export class CardStore {
     });
   }
 
+  /** Re-point the cards of one renamed or moved note; returns how many. */
+  moveNote(from: string, to: string): Promise<number> {
+    return this.mutate((data) => {
+      const cards = data.cards.filter((c) => c.notePath === from);
+      cards.forEach((c) => (c.notePath = to));
+      return cards.length;
+    });
+  }
+
   remove(id: string): Promise<void> {
     return this.mutate((data) => {
       const card = this.find(data, id);

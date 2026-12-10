@@ -249,3 +249,12 @@ describe("review by category", () => {
     ]);
   });
 });
+
+describe("moveNote (cards)", () => {
+  it("re-points cards of one renamed note", async () => {
+    await store.add("a/b.md", [{ front: "q", back: "a" }]);
+    await store.add("a/bc.md", [{ front: "q", back: "a" }]);
+    expect(await store.moveNote("a/b.md", "x/b2.md")).toBe(1);
+    expect((await store.list()).map((c) => c.notePath).sort()).toEqual(["a/bc.md", "x/b2.md"]);
+  });
+});

@@ -187,7 +187,14 @@ function rewriteLinks(
             if (!oldTarget) return all;
             const newTarget = map(oldTarget);
             if (resolveIn(newPaths, t) === newTarget) return all;
-            const written = t.endsWith(MD) ? newTarget : newTarget.slice(0, -MD.length);
+            // Keep name-only links name-only when the new name is unambiguous (as Obsidian does).
+            const name = newTarget.split("/").pop()!.slice(0, -MD.length);
+            const written =
+              !t.includes("/") && resolveIn(newPaths, name) === newTarget
+                ? name
+                : t.endsWith(MD)
+                  ? newTarget
+                  : newTarget.slice(0, -MD.length);
             return `${open}${written}${rest}`;
           })
           .replace(/(!?\[[^\]]*\]\()([^)\s]+)(\))/g, (all, open, href: string, close) => {
@@ -538,6 +545,17 @@ export class Vault {
       }
     }
     return updatedNotes;
+  }
+
+  /** Rename or move a note to `to` (a full vault path) and rewrite links that would break. */
+  async moveNote(fromRel: string, toRel: string): Promise<FolderMove> {
+    const from = this.clean(fromRel, "note");
+    const to = this.clean(toRel, "note");
+    if (from === to) throw new VaultError("The note already has that name");
+    const exists = (p: string) => stat(join(this.root, p)).then(() => true, () => false);
+    if (!(await exists(from))) throw new VaultError(`Note not found: ${from}`, 404);
+    if (await exists(to)) throw new VaultError(`A note already exists at ${to}`, 409);
+    return { path: to, updatedNotes: await this.moveAndRelink(from, to, (p) => (p === from ? to : p)) };
   }
 
   /** Delete a category: an empty folder is removed, one with content moves to .trash/. */

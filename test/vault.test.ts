@@ -375,3 +375,34 @@ describe("saveAttachment", () => {
     await expect(vault.removeAttachment("attachments/../Inbox.md")).rejects.toMatchObject({ status: 400 });
   });
 });
+
+describe("moveNote", () => {
+  beforeEach(async () => {
+    await writeFile(join(root, "Inbox.md"), "See [[Dialects]], [[Dialects|the dialects]], [[Dialects#Linalg]] and [d](mlir/Dialects.md).");
+    await writeFile(join(root, "mlir", "Dialects.md"), "Linalg. Up: [inbox](../Inbox.md) and ![[pic.png]]");
+    await writeFile(join(root, "mlir", "pic.png"), "PNG");
+  });
+
+  it("renames a note and updates links that point to it", async () => {
+    const r = await vault.moveNote("mlir/Dialects.md", "mlir/MLIR Dialects.md");
+    expect(r).toEqual({ path: "mlir/MLIR Dialects.md", updatedNotes: ["Inbox.md"] });
+    expect(await vault.readNote("Inbox.md")).toBe(
+      "See [[MLIR Dialects]], [[MLIR Dialects|the dialects]], [[MLIR Dialects#Linalg]] and [d](mlir/MLIR%20Dialects.md).",
+    );
+    await expect(vault.readNote("mlir/Dialects.md")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("moves a note to another folder and fixes its own relative links", async () => {
+    await vault.moveNote("mlir/Dialects.md", "archive/Dialects.md");
+    expect(await vault.readNote("archive/Dialects.md")).toBe("Linalg. Up: [inbox](../Inbox.md) and ![[pic.png]]");
+    expect(await vault.readNote("Inbox.md")).toContain("[d](archive/Dialects.md)");
+    expect(await vault.readNote("Inbox.md")).toContain("See [[Dialects]]");
+  });
+
+  it("refuses conflicts, missing notes and invalid paths", async () => {
+    await expect(vault.moveNote("mlir/Dialects.md", "Inbox.md")).rejects.toMatchObject({ status: 409 });
+    await expect(vault.moveNote("nope.md", "x.md")).rejects.toMatchObject({ status: 404 });
+    await expect(vault.moveNote("mlir/Dialects.md", "../x.md")).rejects.toMatchObject({ status: 400 });
+    await expect(vault.moveNote("mlir/Dialects.md", "mlir/Dialects.md")).rejects.toMatchObject({ status: 400 });
+  });
+});
