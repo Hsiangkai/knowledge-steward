@@ -4,8 +4,8 @@ Thanks for helping improve Knowledge Steward!
 
 ## Setup
 
-Requirements: Node.js 22.12+, and the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code)
-installed and logged in (only needed for the assistant and flashcard generation).
+Requirements: Node.js 22.12+, and a logged-in assistant CLI — [Claude Code](https://docs.claude.com/en/docs/claude-code)
+or [Grok](https://x.ai) (only needed for the assistant and flashcard generation).
 
 ```sh
 npm install

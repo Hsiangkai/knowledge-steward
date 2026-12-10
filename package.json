@@ -2,7 +2,7 @@
   "name": "knowledge-steward",
   "version": "0.1.0",
   "private": true,
-  "description": "Browse, grow and review an Obsidian vault in the browser with an AI assistant CLI (Claude Code).",
+  "description": "Browse, grow and review an Obsidian vault in the browser with an AI assistant CLI (Claude Code or Grok).",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

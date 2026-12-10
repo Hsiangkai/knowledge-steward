@@ -64,8 +64,8 @@ export function claudeProvider(
 }
 
 /**
- * Grok (experimental): runs in Grok's `strict` OS sandbox with its Claude/Codex/Cursor compatibility
- * imports off, so it can read and write only the vault (see server/grok.ts).
+ * Grok: runs in Grok's `strict` OS sandbox with its Claude/Codex/Cursor compatibility imports off, so
+ * it can read and write only the vault (see server/grok.ts).
  */
 export function grokProvider(
   vaultRoot: string,

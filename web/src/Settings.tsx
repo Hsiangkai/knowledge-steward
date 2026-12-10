@@ -92,7 +92,7 @@ function AssistantSection({ saved, onSaved }: { saved: SettingsData; onSaved: (s
       <label className="setting">
         <span className="setting-text">
           <span className="setting-label">Provider</span>
-          <span className="setting-help">The AI command-line tool that answers questions, writes notes and generates flashcards.</span>
+          <span className="setting-help">Claude or Grok. The one you pick answers questions, writes notes and generates flashcards.</span>
         </span>
         <select
           className="setting-select"

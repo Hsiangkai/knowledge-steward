@@ -56,5 +56,9 @@ if (!passed) {
   if (text.trim()) console.log(`Grok said:\n${text.trim().slice(0, 1500)}`);
   for (const e of toolErrors) console.log(`\nFailed tool call:\n${e}`);
 }
-console.log(passed ? "\nGrok is confined to the vault: you can set GROK_ENABLED=1." : "\nDo not enable Grok on this machine.");
+console.log(
+  passed
+    ? "\nGrok is confined to the vault. Choose it in Settings (set GROK_ENABLED=0 to hide it)."
+    : "\nDo not use Grok on this machine. Set GROK_ENABLED=0 to hide it.",
+);
 process.exit(passed ? 0 : 1);

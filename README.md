@@ -25,7 +25,7 @@ it keeps working in Obsidian.
 - Responsive UI: three panes on desktop, a tab bar on phones; light and dark themes; installable as a
   home-screen app.
 
-**AI assistant** (the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI)
+**AI assistant** (the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI or the [Grok](https://x.ai) CLI)
 - **Ask** questions about your notes (it searches and cites them, and can read web pages), **create**
   notes, or **expand** the open note. Save any answer as a note.
 - **Share to Knowledge Steward** (Android): once the app is installed to the home screen, it appears in
@@ -48,12 +48,13 @@ it keeps working in Obsidian.
   what each one changed, and restores any of them. Notes saved, created or deleted in the app are
   committed too.
 - It has file tools and web access only (no shell) and is confined to the vault. See [SECURITY.md](SECURITY.md).
-- Choose the provider and model in **Settings** (Claude: default, Opus, Sonnet or Haiku). Providers are
-  pluggable (`server/providers.ts`); a provider is only added when its CLI can be confined to the vault.
-- **Grok (experimental, opt-in).** The [Grok CLI](https://x.ai) runs in its `strict` OS sandbox (reads
-  and writes limited to the vault) with its Claude/Codex/Cursor configuration imports switched off.
-  Run `npm run check:grok` in a normal terminal first; it verifies on your machine that Grok can write
-  in a throwaway vault but not read next to it. If it passes, set `GROK_ENABLED=1`.
+- Choose the provider and model in **Settings**: Claude (default, Opus, Sonnet or Haiku) or Grok
+  (default, 4.7 or 4.6). A CLI that is not installed shows as unavailable. Providers are pluggable
+  (`server/providers.ts`); each one is confined to the vault.
+- **Grok** runs in the Grok CLI's `strict` OS sandbox (reads and writes limited to the vault) with its
+  Claude/Codex/Cursor configuration imports switched off. It is listed by default. Run `npm run check:grok`
+  in a normal terminal to verify on your machine that Grok can write in a throwaway vault but not read
+  next to it. Set `GROK_ENABLED=0` to hide it.
 
 **Review**
 - **Generate cards** from a note, check the drafts, then review them with the FSRS algorithm
@@ -64,8 +65,8 @@ Cards, review history and settings live in `<vault>/.steward/` (hidden from Obsi
 
 ## Quick start
 
-Requirements: **Node.js 22.12+** and the **Claude Code CLI** installed and logged in (`claude`, then `/login`).
-The assistant and flashcard generation need the CLI; browsing works without it.
+Requirements: **Node.js 22.12+** and a logged-in assistant CLI: Claude Code (`claude`, then `/login`) or
+Grok (`grok`). The assistant and flashcard generation need one of them; browsing works without either.
 
 ```sh
 git clone https://github.com/Hsiangkai/knowledge-steward.git && cd knowledge-steward
@@ -107,7 +108,7 @@ required, and the server exits with a clear message when a setting is missing or
 | `ALLOWED_EMAIL` (`AUTH=cf-access`) | unset          | Require this `Cf-Access-Authenticated-User-Email` on every request (behind Cloudflare Access) |
 | `PUBLIC_ASSET_URL` | unset      | Public URL serving the icons and `manifest.json` (see App icon) |
 | `APP_URL`      | unset          | Public URL of the app, for the exported manifest |
-| `GROK_ENABLED` / `GROK_BIN` / `GROK_MODEL` | `0` / `grok` / CLI default | Experimental Grok provider; enable only after `npm run check:grok` passes |
+| `GROK_ENABLED` / `GROK_BIN` / `GROK_MODEL` | `1` / `grok` / CLI default | Grok in Settings (4.7 or 4.6). Set `GROK_ENABLED=0` to hide it. `npm run check:grok` verifies vault confinement |
 | `AUTO_COMMIT`  | `1`            | Set to `0` to disable auto-commit of Claude's vault changes |
 
 ## Deployment
@@ -151,7 +152,7 @@ icon and manifest links there.
 
 ```
 web/ (React + Vite)  --HTTP/SSE-->  server/ (Fastify)  --fs-->        Obsidian vault
-                                                     --spawn-->     claude -p --output-format stream-json
+                                                     --spawn-->     claude or grok -p --output-format stream-json
 ```
 
 - `server/vault.ts`: vault access (tree, read/write, categories, search, wikilink resolution). Rejects path traversal, non-`.md` files and dot-folders such as `.obsidian`.
@@ -159,7 +160,7 @@ web/ (React + Vite)  --HTTP/SSE-->  server/ (Fastify)  --fs-->        Obsidian v
 - `server/git.ts`: wraps the runner; after a run it commits exactly the changed files (`git commit --only`) and emits a `commit` event before `done`.
 - `server/watcher.ts`: recursive `fs.watch` on the vault, debounced, reporting changed `.md` files and folders (hidden paths ignored).
 - `server/cards.ts`: flashcard store and FSRS scheduling; `server/cardgen.ts`: card generation via `claude -p --json-schema` with no tools.
-- `server/providers.ts`: AI providers. Each one (currently Claude) supplies a streaming chat runner, a flashcard generator and an availability check; `server/assistant.ts` holds the shared prompts and types.
+- `server/providers.ts`: AI providers. Claude and Grok each supply a streaming chat runner, a flashcard generator and an availability check; `server/assistant.ts` holds the shared prompts and types. Settings chooses which one runs.
 - `server/app.ts`: REST API plus `POST /api/assistant`, which streams events as server-sent events using the provider and model chosen in Settings. Conversations continue through `--resume <sessionId>`. `GET /api/events` pushes `vault-change` events from the watcher.
 
 ### API

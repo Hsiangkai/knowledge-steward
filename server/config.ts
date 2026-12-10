@@ -25,7 +25,7 @@ export interface Config {
   autoCommit: boolean;
   ai: { web: boolean };
   claude: { bin: string; model?: string; tokenFile?: string };
-  /** Experimental Grok provider (off unless GROK_ENABLED=1). */
+  /** Grok provider, listed in Settings next to Claude (hidden when GROK_ENABLED=0). */
   grok: { enabled: boolean; bin: string; model?: string };
   /** Review reminders (Web Push): where keys and devices are kept, and the VAPID contact. */
   push: { dir: string; subject: string };
@@ -120,7 +120,7 @@ export function loadConfig(env: Env, home: string): Config {
       model: env.CLAUDE_MODEL || undefined,
       tokenFile: env.CLAUDE_TOKEN_FILE?.replace(/^~/, home) || undefined,
     },
-    grok: { enabled: flag(env.GROK_ENABLED, false), bin: env.GROK_BIN || "grok", model: env.GROK_MODEL || undefined },
+    grok: { enabled: flag(env.GROK_ENABLED, true), bin: env.GROK_BIN || "grok", model: env.GROK_MODEL || undefined },
     push: {
       dir: resolve((env.PUSH_DIR || "~/.config/knowledge-steward/push").replace(/^~/, home)),
       subject: pushSubject(env),
