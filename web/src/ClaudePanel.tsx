@@ -25,6 +25,23 @@ interface Props {
 /** Claude output in arrival order, so tool calls appear between the text they separate. */
 type Part = { kind: "text"; text: string } | { kind: "tool"; name: string; detail: string };
 
+/** A file attached to the next message: uploaded into the vault as soon as it's added. */
+interface PendingFile {
+  id: number;
+  name: string;
+  size: number;
+  path?: string;
+  preview?: string;
+  uploading: boolean;
+}
+
+const ACCEPT = ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.bmp,.pdf,.txt,.md,.csv,.json";
+const ALLOWED = new Set(ACCEPT.split(",").map((e) => e.slice(1)));
+const MAX_FILES = 5;
+const MAX_BYTES = 20 * 1024 * 1024;
+const isImage = (name: string) => /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(name);
+const fileSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
 interface Turn {
   role: "user" | "claude";
   mode: Mode;
@@ -36,6 +53,8 @@ interface Turn {
   error?: string;
   /** Path of the note this answer was saved as. */
   saved?: string;
+  /** Files attached to a user message (vault paths). */
+  files?: string[];
 }
 
 function appendText(parts: Part[], text: string): Part[] {
@@ -104,16 +123,70 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
     expand: notePath ? "Optional: what to focus on" : "Open a note first",
   }[mode];
 
-  const canSend = !busy && (mode === "expand" ? !!notePath : !!input.trim());
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const nextFileId = useRef(0);
+  const uploading = files.some((f) => f.uploading);
+  const ready = files.filter((f) => f.path).map((f) => f.path!);
+
+  const filesRef = useRef(files);
+  filesRef.current = files;
+
+  const addFiles = (list: FileList | File[]) => {
+    let count = filesRef.current.length;
+    for (const file of [...list]) {
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      if (!ALLOWED.has(ext)) {
+        ui.toast(`Can't attach ${file.name}: use images, PDFs or text files.`, "error");
+        continue;
+      }
+      if (file.size > MAX_BYTES) {
+        ui.toast(`${file.name} is larger than 20 MB.`, "error");
+        continue;
+      }
+      if (count >= MAX_FILES) {
+        ui.toast(`Attach at most ${MAX_FILES} files per message.`, "error");
+        break;
+      }
+      count++;
+      const id = nextFileId.current++;
+      const preview = isImage(file.name) ? URL.createObjectURL(file) : undefined;
+      setFiles((fs) => [...fs, { id, name: file.name, size: file.size, preview, uploading: true }]);
+      api.uploadAttachment(file).then(
+        (r) => setFiles((cur) => cur.map((f) => (f.id === id ? { ...f, path: r.path, uploading: false } : f))),
+        (e) => {
+          ui.toast(e.message, "error");
+          if (preview) URL.revokeObjectURL(preview);
+          setFiles((cur) => cur.filter((f) => f.id !== id));
+        },
+      );
+    }
+  };
+
+  const removeFile = (f: PendingFile) => {
+    if (f.preview) URL.revokeObjectURL(f.preview);
+    setFiles((fs) => fs.filter((x) => x.id !== f.id));
+    if (f.path) api.deleteAttachment(f.path).catch(() => {});
+  };
+
+  const canSend = !busy && !uploading && (mode === "expand" ? !!notePath : !!input.trim() || ready.length > 0);
 
   const updateLast = (fn: (t: Turn) => Turn) => setTurns((ts) => [...ts.slice(0, -1), fn(ts[ts.length - 1])]);
 
   const send = async (text = input) => {
-    const prompt = text.trim();
-    if (busy || (mode === "expand" ? !notePath : !prompt)) return;
+    const attachments = ready;
+    const prompt = text.trim() || (attachments.length ? "Look at the attached file(s) and summarize what they contain." : "");
+    if (busy || uploading || (mode === "expand" ? !notePath : !prompt)) return;
     const label = mode === "ask" ? prompt : `${MODES.find((m) => m.id === mode)!.label}: ${prompt || noteTitle(notePath!)}`;
-    setTurns((ts) => [...ts, { role: "user", mode, text: label, parts: [] }, { role: "claude", mode, text: prompt, parts: [] }]);
+    setTurns((ts) => [
+      ...ts,
+      { role: "user", mode, text: label, parts: [], files: attachments },
+      { role: "claude", mode, text: prompt, parts: [] },
+    ]);
     setInput("");
+    files.forEach((f) => f.preview && URL.revokeObjectURL(f.preview));
+    setFiles([]);
     setBusy(true);
     const ac = new AbortController();
     abortRef.current = ac;
@@ -134,7 +207,7 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
     };
     try {
       await streamClaude(
-        { mode, prompt, notePath: notePath ?? undefined, category: category || undefined, sessionId },
+        { mode, prompt, notePath: notePath ?? undefined, category: category || undefined, sessionId, attachments },
         onEvent,
         ac.signal,
       );
@@ -186,7 +259,22 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
   };
 
   return (
-    <aside className="pane claude" aria-label={name}>
+    <aside
+      className={`pane claude ${dragging ? "dragging" : ""}`}
+      aria-label={name}
+      onDragOver={(e) => {
+        if (![...e.dataTransfer.types].includes("Files")) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        setDragging(false);
+        addFiles(e.dataTransfer.files);
+      }}
+    >
       <header className="claude-head">
         <div className="claude-title">
           <Icon name="spark" />
@@ -230,6 +318,19 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
         {turns.map((t, i) =>
           t.role === "user" ? (
             <div key={i} className="msg user">
+              {t.files && t.files.length > 0 && (
+                <div className="msg-files">
+                  {t.files.map((f) =>
+                    isImage(f) ? (
+                      <img key={f} src={api.attachmentUrl(f)} alt={f.split("/").pop()} />
+                    ) : (
+                      <span key={f} className="msg-file">
+                        <Icon name="file" size={14} /> {f.split("/").pop()}
+                      </span>
+                    ),
+                  )}
+                </div>
+              )}
               {t.text}
             </div>
           ) : (
@@ -299,13 +400,47 @@ export function ClaudePanel({ category, folders, suggestions, notePath, mode, on
           ))}
         </div>
         <div className="context">{context}</div>
+        {files.length > 0 && (
+          <div className="attachments" aria-label="Attached files">
+            {files.map((f) => (
+              <span key={f.id} className={`attachment ${f.uploading ? "uploading" : ""}`}>
+                {f.preview ? <img src={f.preview} alt="" /> : <Icon name="file" size={16} />}
+                <span className="attachment-name">{f.name}</span>
+                <span className="attachment-size">{f.uploading ? "Uploading…" : fileSize(f.size)}</span>
+                <button aria-label={`Remove ${f.name}`} onClick={() => removeFile(f)}>
+                  <Icon name="close" size={14} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         <div className="input-wrap">
+          <button className="attach" aria-label="Attach files" title="Attach images, PDFs or text files" onClick={() => fileInputRef.current?.click()}>
+            <Icon name="paperclip" />
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            hidden
+            onChange={(e) => {
+              if (e.target.files) addFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
           <textarea
             ref={inputRef}
             rows={1}
             value={input}
             placeholder={placeholder}
             onChange={(e) => setInput(e.target.value)}
+            onPaste={(e) => {
+              if (e.clipboardData.files.length) {
+                e.preventDefault();
+                addFiles(e.clipboardData.files);
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !isTouch()) {
                 e.preventDefault();

@@ -161,6 +161,16 @@ export const api = {
     }).then((r) => json<{ path: string }>(r)),
   remove: (path: string) =>
     request(`${API}/note?path=${q(path)}`, { method: "DELETE" }).then((r) => json<{ path: string; trashedTo: string }>(r)),
+  /** Upload a file into the vault's attachments/ folder for the assistant. */
+  uploadAttachment: (file: File) =>
+    request(`${API}/attachments?name=${q(file.name)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+    }).then((r) => json<{ path: string; name: string; size: number }>(r)),
+  deleteAttachment: (path: string) =>
+    request(`${API}/attachments?path=${q(path)}`, { method: "DELETE" }).then((r) => json<{ path: string }>(r)),
+  attachmentUrl: (path: string) => `${API}/attachment?target=${q(path)}&from=`,
   moveCategory: (from: string, to: string) =>
     request(`${API}/category/move`, {
       method: "POST",
@@ -226,7 +236,7 @@ export const api = {
 };
 
 export async function streamClaude(
-  body: { mode: Mode; prompt: string; notePath?: string; category?: string; sessionId?: string },
+  body: { mode: Mode; prompt: string; notePath?: string; category?: string; sessionId?: string; attachments?: string[] },
   onEvent: (e: AssistantEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {

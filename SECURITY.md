@@ -17,6 +17,8 @@ unless disabled, **fetch web pages**. Treat access to the web interface like acc
   limited to the vault, system files and Grok's own folder, writes to the vault and temp folders. Its
   imports of Claude Code, Codex and Cursor configuration (skills, MCP servers, hooks, instructions) are
   switched off. `npm run check:grok` verifies this on your machine before you enable it.
+- **Uploads:** files attached in the chat are limited to images, PDFs and plain text (20 MB each, 5 per
+  message), stored under the vault's `attachments/` folder with sanitized, non-overwriting names.
 - **Files:** note and attachment routes reject paths outside the vault and hidden folders
   (`.obsidian`, `.git`, `.steward`, `.trash`). Deleted notes and categories go to `.trash/`.
 - **Undo:** with `AUTO_COMMIT=1` (default) and a vault that is a git repository, every assistant run

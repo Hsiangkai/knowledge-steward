@@ -28,6 +28,9 @@ it keeps working in Obsidian.
 **AI assistant** (the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI)
 - **Ask** questions about your notes (it searches and cites them, and can read web pages), **create**
   notes, or **expand** the open note. Save any answer as a note.
+- **Attach files** to a message (paperclip, drag and drop, or paste): images, PDFs and text files, up
+  to 5 per message and 20 MB each. They are stored in the vault's `attachments/` folder, so the
+  assistant can read them and embed images in notes (`![[photo.png]]`).
 - Every run that changes notes is committed to the vault's git repository, so it can be undone with
   `git revert <hash>` (the hash is shown in the chat). Only the files it wrote are committed.
 - It has file tools and web access only (no shell) and is confined to the vault. See [SECURITY.md](SECURITY.md).
@@ -164,6 +167,8 @@ web/ (React + Vite)  --HTTP/SSE-->  server/ (Fastify)  --fs-->        Obsidian v
 | GET    | `/api/backlinks`         | `?path=cat/Note.md` → `[{ path, name, snippet }]`    |
 | GET    | `/api/tags`              | `[{ tag, count }]`, most used first                  |
 | GET    | `/api/tags/notes`        | `?tag=mlir` → notes with the tag or a nested tag     |
+| POST   | `/api/attachments`       | `?name=file.pdf`, body = the file (`application/octet-stream`); saves to `attachments/` |
+| DELETE | `/api/attachments`       | `?path=attachments/file.pdf`                         |
 | GET    | `/api/attachment`        | `?target=pic.png&from=cat/Note.md` → the image (vault images only) |
 | GET    | `/api/settings`          | `{ dailyCardLimit, newCardsPerDay, categoryOrder, aiProvider, aiModel }` |
 | PUT    | `/api/settings`          | partial update, whole numbers 0-9999                 |
