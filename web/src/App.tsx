@@ -311,7 +311,7 @@ function Shell() {
             ["library", "library", "Library", () => setView("library")],
             ["note", "book", notePath ? "Note" : "Home", () => (setPage("main"), setView("note"))],
             ["review", "cards", "Review", () => openReview()],
-            ["claude", "spark", assistant.name, () => setView("claude")],
+            ["claude", "spark", assistant.short, () => setView("claude")],
           ] as const
         ).map(([tab, icon, label, go]) => {
           const active = tab === "review" ? view === "note" && page === "review" : tab === "note" ? view === "note" && page !== "review" : view === tab;
