@@ -47,7 +47,7 @@ Requirements: **Node.js 22.12+** and the **Claude Code CLI** installed and logge
 The assistant and flashcard generation need the CLI; browsing works without it.
 
 ```sh
-git clone <this repository> knowledge-steward && cd knowledge-steward
+git clone https://github.com/Hsiangkai/knowledge-steward.git && cd knowledge-steward
 npm install
 echo "VAULT_PATH=examples/vault" > .env.local   # try the bundled demo vault first
 npm run dev                                     # http://127.0.0.1:5173
