@@ -168,6 +168,8 @@ web/ (React + Vite)  --HTTP/SSE-->  server/ (Fastify)  --fs-->        Obsidian v
 | POST   | `/api/category/move`     | `{ from, to }` rename/move; `{ path, updatedNotes, cards, commit }` |
 | DELETE | `/api/category`          | `?path=cat` (empty: removed; otherwise to `.trash/`) |
 | PUT    | `/api/category/order`    | `{ parent, names }` custom order of child categories |
+| GET    | `/api/chats`             | Saved assistant chats (summaries, newest first)      |
+| GET / PUT / DELETE | `/api/chats/:id` | Load, save (`{ title, provider, sessionId, turns }`) or delete a chat |
 | GET    | `/api/history`           | `?path=cat/Note.md` → `{ available, versions: [{ hash, short, author, date, subject, path, byAssistant }] }` |
 | GET    | `/api/history/version`   | `?path=…&hash=…` → `{ content, diff }`               |
 | POST   | `/api/history/restore`   | `{ path, hash }` writes that version back and commits |

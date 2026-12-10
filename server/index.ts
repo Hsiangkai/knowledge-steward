@@ -7,6 +7,7 @@ import { autoCommit as gitCommit, withAutoCommit } from "./git.ts";
 import { VaultWatcher } from "./watcher.ts";
 import { CardStore } from "./cards.ts";
 import { SettingsStore } from "./settings.ts";
+import { ChatStore } from "./chats.ts";
 import { claudeProvider, grokProvider } from "./providers.ts";
 import { ConfigError, loadConfig, loadEnvFiles, type Config } from "./config.ts";
 
@@ -50,6 +51,7 @@ const app = buildApp({
   watcher,
   cards: new CardStore(vaultPath),
   settings: new SettingsStore(vaultPath),
+  chats: new ChatStore(vaultPath),
   commit: config.autoCommit ? (files, message) => gitCommit(vaultPath, files, message) : undefined,
   basePath: config.basePath,
   publicAssetUrl: config.publicAssetUrl,

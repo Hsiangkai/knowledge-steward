@@ -8,6 +8,7 @@ import { IMAGE_TYPES, Vault, VaultError } from "./vault.ts";
 import type { AssistantRequest, AssistantRunner, Mode } from "./assistant.ts";
 import type { AiProvider } from "./providers.ts";
 import { hasHistory, noteHistory, restoreVersion, undoCommit, versionAt } from "./history.ts";
+import type { ChatStore } from "./chats.ts";
 import type { ChangeSource } from "./watcher.ts";
 import type { CardStore, Grade } from "./cards.ts";
 import type { CardGenerator } from "./cardgen.ts";
@@ -45,6 +46,7 @@ export function buildApp(opts: {
   cards?: CardStore;
   generateCards?: CardGenerator;
   settings?: SettingsStore;
+  chats?: ChatStore;
   /** Records vault changes made from the UI (e.g. git commit); returns a commit id or null. */
   commit?: (files: string[], message: string) => Promise<string | null>;
   staticDir?: string;
@@ -268,6 +270,21 @@ export function buildApp(opts: {
     app.get("/api/stats/notes", () => vault.stats());
 
     app.get("/api/graph", () => vault.graph());
+
+    const chats = opts.chats;
+    if (chats) {
+      app.get("/api/chats", () => chats.list());
+      app.get<{ Params: { id: string } }>("/api/chats/:id", (req) => chats.get(req.params.id));
+      app.put<{ Params: { id: string }; Body: { title: string; provider?: string; sessionId?: string; turns: unknown[] } }>(
+        "/api/chats/:id",
+        { bodyLimit: 3 * 1024 * 1024 },
+        (req) => chats.save(req.params.id, req.body ?? ({} as never)),
+      );
+      app.delete<{ Params: { id: string } }>("/api/chats/:id", async (req) => {
+        await chats.remove(req.params.id);
+        return { id: req.params.id };
+      });
+    }
 
     app.post<{ Querystring: { name?: string }; Body: Buffer }>("/api/attachments", async (req, reply) => {
       if (!Buffer.isBuffer(req.body)) return reply.status(400).send({ error: "Send the file as application/octet-stream" });

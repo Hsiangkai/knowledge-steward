@@ -11,6 +11,7 @@ import { autoCommit } from "../server/git.ts";
 import { execFileSync } from "node:child_process";
 import { CardStore } from "../server/cards.ts";
 import { SettingsStore } from "../server/settings.ts";
+import { ChatStore } from "../server/chats.ts";
 import type { CardGenerator, CardRequest } from "../server/cardgen.ts";
 
 let root: string;
@@ -787,5 +788,31 @@ describe("history routes", () => {
     await save("my later edit");
     expect((await repo.inject({ method: "POST", url: "/api/history/undo", payload: { hash: run } })).statusCode).toBe(409);
     expect((await repo.inject({ method: "GET", url: "/api/history?path=../x.md" })).statusCode).toBe(400);
+  });
+});
+
+describe("chat routes", () => {
+  const ID = "4f1c2b3a-0000-4000-8000-0000000000aa";
+  let chats: FastifyInstance;
+  beforeEach(() => {
+    chats = buildApp({ vault: new Vault(root), runner: fakeRunner, chats: new ChatStore(root) });
+  });
+  afterEach(async () => {
+    await chats.close();
+  });
+
+  it("saves, lists, loads and deletes chats", async () => {
+    const turns = [{ role: "user", text: "hi" }, { role: "claude", parts: [{ kind: "text", text: "x".repeat(1_500_000) }] }];
+    const put = await chats.inject({ method: "PUT", url: `/api/chats/${ID}`, payload: { title: "Hello", sessionId: "s1", provider: "claude", turns } });
+    expect(put.statusCode).toBe(200);
+    const list = (await chats.inject({ method: "GET", url: "/api/chats" })).json();
+    expect(list).toMatchObject([{ id: ID, title: "Hello", turns: 2 }]);
+    expect((await chats.inject({ method: "GET", url: `/api/chats/${ID}` })).json()).toMatchObject({ sessionId: "s1", turns });
+    expect((await chats.inject({ method: "DELETE", url: `/api/chats/${ID}` })).statusCode).toBe(200);
+    expect((await chats.inject({ method: "GET", url: `/api/chats/${ID}` })).statusCode).toBe(404);
+  });
+
+  it("rejects bad ids", async () => {
+    expect((await chats.inject({ method: "PUT", url: "/api/chats/nope", payload: { title: "x", turns: [] } })).statusCode).toBe(400);
   });
 });
