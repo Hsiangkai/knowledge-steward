@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { IMAGE_TYPES, Vault, VaultError } from "./vault.ts";
 import type { AssistantRequest, AssistantRunner, Mode } from "./assistant.ts";
 import type { AiProvider } from "./providers.ts";
+import { hasHistory, noteHistory, restoreVersion, undoCommit, versionAt } from "./history.ts";
 import type { ChangeSource } from "./watcher.ts";
 import type { CardStore, Grade } from "./cards.ts";
 import type { CardGenerator } from "./cardgen.ts";
@@ -183,18 +184,40 @@ export function buildApp(opts: {
       content: await vault.readNote(req.query.path ?? ""),
     }));
 
-    app.put<{ Body: { path: string; content: string } }>("/api/note", async (req) => ({
-      path: await vault.writeNote(req.body?.path ?? "", req.body?.content ?? ""),
+    app.put<{ Body: { path: string; content: string } }>("/api/note", async (req) => {
+      const path = await vault.writeNote(req.body?.path ?? "", req.body?.content ?? "");
+      await tryCommit([path], `Edit ${path}`);
+      return { path };
+    });
+
+    app.post<{ Body: { path: string; content: string } }>("/api/note", async (req) => {
+      const path = await vault.createNote(req.body?.path ?? "", req.body?.content ?? "");
+      await tryCommit([path], `Create ${path}`);
+      return { path };
+    });
+
+    app.delete<{ Querystring: { path: string } }>("/api/note", async (req) => {
+      const trashedTo = await vault.trashNote(req.query.path ?? "");
+      const path = vault.notePath(req.query.path ?? "");
+      await tryCommit([path], `Delete ${path}`);
+      return { path: req.query.path, trashedTo };
+    });
+
+    // Note history (from the vault's git repository).
+    app.get<{ Querystring: { path?: string } }>("/api/history", async (req) => {
+      const path = vault.notePath(req.query.path ?? "");
+      return { available: await hasHistory(vault.root), versions: await noteHistory(vault.root, path) };
+    });
+
+    app.get<{ Querystring: { path?: string; hash?: string } }>("/api/history/version", (req) =>
+      versionAt(vault.root, vault.notePath(req.query.path ?? ""), req.query.hash ?? ""),
+    );
+
+    app.post<{ Body: { path?: string; hash?: string } }>("/api/history/restore", async (req) => ({
+      commit: await restoreVersion(vault.root, vault.notePath(req.body?.path ?? ""), req.body?.hash ?? ""),
     }));
 
-    app.post<{ Body: { path: string; content: string } }>("/api/note", async (req) => ({
-      path: await vault.createNote(req.body?.path ?? "", req.body?.content ?? ""),
-    }));
-
-    app.delete<{ Querystring: { path: string } }>("/api/note", async (req) => ({
-      path: req.query.path,
-      trashedTo: await vault.trashNote(req.query.path ?? ""),
-    }));
+    app.post<{ Body: { hash?: string } }>("/api/history/undo", (req) => undoCommit(vault.root, req.body?.hash ?? ""));
 
     let commitQueue: Promise<unknown> = Promise.resolve();
     const tryCommit = async (files: string[], message: string) => {

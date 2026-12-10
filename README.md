@@ -164,6 +164,10 @@ web/ (React + Vite)  --HTTP/SSE-->  server/ (Fastify)  --fs-->        Obsidian v
 | POST   | `/api/category/move`     | `{ from, to }` rename/move; `{ path, updatedNotes, cards, commit }` |
 | DELETE | `/api/category`          | `?path=cat` (empty: removed; otherwise to `.trash/`) |
 | PUT    | `/api/category/order`    | `{ parent, names }` custom order of child categories |
+| GET    | `/api/history`           | `?path=cat/Note.md` → `{ available, versions: [{ hash, short, author, date, subject, path, byAssistant }] }` |
+| GET    | `/api/history/version`   | `?path=…&hash=…` → `{ content, diff }`               |
+| POST   | `/api/history/restore`   | `{ path, hash }` writes that version back and commits |
+| POST   | `/api/history/undo`      | `{ hash }` undoes a commit (refuses if its files changed since) |
 | GET    | `/api/backlinks`         | `?path=cat/Note.md` → `[{ path, name, snippet }]`    |
 | GET    | `/api/tags`              | `[{ tag, count }]`, most used first                  |
 | GET    | `/api/tags/notes`        | `?tag=mlir` → notes with the tag or a nested tag     |

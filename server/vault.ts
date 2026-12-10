@@ -278,6 +278,11 @@ export class Vault {
     return out;
   }
 
+  /** Validate a note path (throws VaultError) and return its normalized form. */
+  notePath(rel: string): string {
+    return this.clean(rel, "note");
+  }
+
   async readNote(rel: string): Promise<string> {
     const p = this.clean(rel, "note");
     try {

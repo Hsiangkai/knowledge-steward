@@ -7,6 +7,8 @@ import { buildApp } from "../server/app.ts";
 import { Vault } from "../server/vault.ts";
 import type { AssistantRequest, AssistantRunner } from "../server/assistant.ts";
 import type { AiProvider } from "../server/providers.ts";
+import { autoCommit } from "../server/git.ts";
+import { execFileSync } from "node:child_process";
 import { CardStore } from "../server/cards.ts";
 import { SettingsStore } from "../server/settings.ts";
 import type { CardGenerator, CardRequest } from "../server/cardgen.ts";
@@ -728,5 +730,62 @@ describe("commit queue", () => {
     } finally {
       await a.close();
     }
+  });
+});
+
+describe("history routes", () => {
+  let repo: FastifyInstance;
+  const sh = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+
+  beforeEach(async () => {
+    sh("init", "-q");
+    sh("config", "user.email", "test@example.com");
+    sh("config", "user.name", "Test");
+    sh("add", "-A");
+    sh("commit", "-qm", "init");
+    repo = buildApp({ vault: new Vault(root), runner: fakeRunner, commit: (files, message) => autoCommit(root, files, message) });
+  });
+  afterEach(async () => {
+    await repo.close();
+  });
+
+  const save = (content: string) => repo.inject({ method: "PUT", url: "/api/note", payload: { path: "mlir/Dialects.md", content } });
+
+  it("commits saves made in the app and lists them as versions", async () => {
+    await save("Linalg v2");
+    const h = (await repo.inject({ method: "GET", url: "/api/history?path=mlir/Dialects.md" })).json();
+    expect(h.available).toBe(true);
+    expect(h.versions.map((v: { subject: string }) => v.subject)).toEqual(["Edit mlir/Dialects.md", "init"]);
+    const created = await repo.inject({ method: "POST", url: "/api/note", payload: { path: "New.md", content: "n" } });
+    expect(created.statusCode).toBe(200);
+    expect(sh("log", "-1", "--format=%s")).toBe("Create New.md");
+    await repo.inject({ method: "DELETE", url: "/api/note?path=New.md" });
+    expect(sh("log", "-1", "--format=%s")).toBe("Delete New.md");
+  });
+
+  it("shows a version, restores it, and undoes an assistant run", async () => {
+    const first = sh("rev-parse", "HEAD");
+    await save("Linalg v2");
+    const v = (await repo.inject({ method: "GET", url: `/api/history/version?path=mlir/Dialects.md&hash=${first}` })).json();
+    expect(v.content).toBe("Linalg");
+
+    const restored = await repo.inject({ method: "POST", url: "/api/history/restore", payload: { path: "mlir/Dialects.md", hash: first } });
+    expect(restored.statusCode).toBe(200);
+    expect(await readFile(join(root, "mlir/Dialects.md"), "utf8")).toBe("Linalg");
+
+    await writeFile(join(root, "mlir/Dialects.md"), "assistant text");
+    const run = await autoCommit(root, ["mlir/Dialects.md"], "Claude expand: mlir/Dialects.md");
+    const undo = await repo.inject({ method: "POST", url: "/api/history/undo", payload: { hash: run } });
+    expect(undo.statusCode).toBe(200);
+    expect(undo.json().files).toEqual(["mlir/Dialects.md"]);
+    expect(await readFile(join(root, "mlir/Dialects.md"), "utf8")).toBe("Linalg");
+  });
+
+  it("refuses undo after later edits, and validates input", async () => {
+    await writeFile(join(root, "mlir/Dialects.md"), "assistant text");
+    const run = await autoCommit(root, ["mlir/Dialects.md"], "Claude expand: mlir/Dialects.md");
+    await save("my later edit");
+    expect((await repo.inject({ method: "POST", url: "/api/history/undo", payload: { hash: run } })).statusCode).toBe(409);
+    expect((await repo.inject({ method: "GET", url: "/api/history?path=../x.md" })).statusCode).toBe(400);
   });
 });
