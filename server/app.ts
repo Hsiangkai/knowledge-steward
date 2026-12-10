@@ -39,7 +39,7 @@ export function buildApp(opts: {
   /** Available AI providers; the first is the default. */
   providers?: AiProvider[];
   /** Wraps every provider runner (e.g. auto-commit of the assistant's vault changes). */
-  wrapRunner?: (runner: AssistantRunner) => AssistantRunner;
+  wrapRunner?: (runner: AssistantRunner, provider: AiProvider) => AssistantRunner;
   watcher?: ChangeSource;
   cards?: CardStore;
   generateCards?: CardGenerator;
@@ -416,7 +416,7 @@ export function buildApp(opts: {
           const { provider, model } = await activeProvider();
           if (!provider) throw new Error("No AI provider is configured");
           providerId = provider.id;
-          runner = opts.wrapRunner ? opts.wrapRunner(provider.runner(model)) : provider.runner(model);
+          runner = opts.wrapRunner ? opts.wrapRunner(provider.runner(model), provider) : provider.runner(model);
         }
         // A session started by another provider can't be resumed: start a new conversation instead.
         const owner = request.sessionId ? sessionProvider.get(request.sessionId) : undefined;

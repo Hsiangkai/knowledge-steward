@@ -46,7 +46,7 @@ const app = buildApp({
       ? [grokProvider(vaultPath, { bin: config.grok.bin, defaultModel: config.grok.model, web: config.ai.web })]
       : []),
   ],
-  wrapRunner: config.autoCommit ? (runner) => withAutoCommit(runner, vaultPath) : undefined,
+  wrapRunner: config.autoCommit ? (runner, provider) => withAutoCommit(runner, vaultPath, provider.name) : undefined,
   watcher,
   cards: new CardStore(vaultPath),
   settings: new SettingsStore(vaultPath),

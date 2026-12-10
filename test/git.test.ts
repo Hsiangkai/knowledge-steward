@@ -30,6 +30,10 @@ describe("commitMessage", () => {
     expect(msg).toContain("- rust/Async.md");
   });
 
+  it("names the provider that made the change", () => {
+    expect(commitMessage({ mode: "ask", prompt: "hi" }, ["a.md"], "Grok").split("\n")[0]).toBe("Grok ask: hi");
+  });
+
   it("truncates long subjects and falls back to the note path for expand", () => {
     expect(commitMessage({ mode: "ask", prompt: "x".repeat(100) }, ["a.md"]).split("\n")[0].length).toBeLessThanOrEqual(72);
     expect(commitMessage({ mode: "expand", prompt: "", notePath: "mlir/D.md" }, ["mlir/D.md"]).split("\n")[0]).toBe(
@@ -88,12 +92,12 @@ describe("withAutoCommit", () => {
       emit({ type: "done", sessionId: "s", isError: false, changedFiles: ["existing.md"] });
     };
     const events: AssistantEvent[] = [];
-    await withAutoCommit(inner, root)({ mode: "expand", prompt: "", notePath: "existing.md" }, (e) => events.push(e), new AbortController().signal);
+    await withAutoCommit(inner, root, "Grok")({ mode: "expand", prompt: "", notePath: "existing.md" }, (e) => events.push(e), new AbortController().signal);
 
     expect(events.map((e) => e.type)).toEqual(["text", "commit", "done"]);
     const commit = events[1] as Extract<AssistantEvent, { type: "commit" }>;
     expect(git("rev-parse", "--short", "HEAD")).toBe(commit.hash);
-    expect(commit.message).toBe("Claude expand: existing.md");
+    expect(commit.message).toBe("Grok expand: existing.md");
   });
 
   it("passes done through untouched when nothing changed", async () => {

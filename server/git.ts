@@ -10,9 +10,13 @@ const git = async (cwd: string, args: string[]) => (await exec("git", args, { cw
 
 const SUBJECT_MAX = 72;
 
-export function commitMessage(req: Pick<AssistantRequest, "mode" | "prompt" | "notePath">, files: string[]): string {
+export function commitMessage(
+  req: Pick<AssistantRequest, "mode" | "prompt" | "notePath">,
+  files: string[],
+  provider = "Claude",
+): string {
   const topic = req.prompt.split("\n")[0].trim() || req.notePath || "";
-  let subject = `Claude ${req.mode}: ${topic}`;
+  let subject = `${provider} ${req.mode}: ${topic}`;
   if (subject.length > SUBJECT_MAX) subject = subject.slice(0, SUBJECT_MAX - 3) + "...";
   return `${subject}\n\n${files.map((f) => `- ${f}`).join("\n")}`;
 }
@@ -61,13 +65,13 @@ async function commitNow(root: string, files: string[], message: string): Promis
 }
 
 /** Wrap a runner so the files Claude wrote are committed before `done` is emitted. */
-export function withAutoCommit(runner: AssistantRunner, root: string): AssistantRunner {
+export function withAutoCommit(runner: AssistantRunner, root: string, provider = "Claude"): AssistantRunner {
   return async (req, emit, signal) => {
     let done: Extract<AssistantEvent, { type: "done" }> | undefined;
     await runner(req, (e) => (e.type === "done" ? (done = e) : emit(e)), signal);
     if (!done) return;
     if (done.changedFiles.length) {
-      const message = commitMessage(req, done.changedFiles);
+      const message = commitMessage(req, done.changedFiles, provider);
       try {
         const hash = await autoCommit(root, done.changedFiles, message);
         if (hash) emit({ type: "commit", hash, message: message.split("\n")[0] });
