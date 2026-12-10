@@ -674,3 +674,30 @@ describe("attachment upload routes", () => {
     expect(exe.statusCode).toBe(400);
   });
 });
+
+describe("provider fallback", () => {
+  it("uses the fallback provider's default model when the saved provider is unavailable", async () => {
+    const calls: (string | undefined)[] = [];
+    const only: AiProvider = {
+      id: "one",
+      name: "One",
+      models: [{ id: "", label: "Default" }],
+      available: async () => true,
+      runner: (model) => async (_req, emit) => {
+        calls.push(model);
+        emit({ type: "done", isError: false, changedFiles: [] });
+      },
+      cardGenerator: () => async () => [],
+    };
+    const settings = new SettingsStore(root);
+    await settings.update({ aiProvider: "gone", aiModel: "gone-model" });
+    const a = buildApp({ vault: new Vault(root), providers: [only], settings });
+    try {
+      await a.inject({ method: "POST", url: "/api/assistant", payload: { mode: "ask", prompt: "hi" } });
+      expect(calls).toEqual([""]);
+      expect((await a.inject({ method: "GET", url: "/api/assistant" })).json()).toMatchObject({ provider: { id: "one" }, model: "" });
+    } finally {
+      await a.close();
+    }
+  });
+});

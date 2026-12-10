@@ -64,8 +64,11 @@ export function buildApp(opts: {
   /** The provider and model to use now: from settings, falling back to the first provider. */
   const activeProvider = async () => {
     const s = await opts.settings?.get();
-    const provider = providers.find((p) => p.id === s?.aiProvider) ?? providers[0];
-    return { provider, model: s?.aiModel ?? "" };
+    const saved = providers.find((p) => p.id === s?.aiProvider);
+    const provider = saved ?? providers[0];
+    // A model only applies to the provider it was chosen for; otherwise use the provider's default.
+    const model = saved && provider?.models.some((m) => m.id === s?.aiModel) ? (s?.aiModel ?? "") : "";
+    return { provider, model };
   };
   /** Which provider started each conversation, so one CLI never resumes another's session. */
   const sessionProvider = new Map<string, string>();
