@@ -43,6 +43,8 @@ it keeps working in Obsidian.
   arrives once a day when cards are due and opens the review. Works in desktop browsers and on Android;
   on iPhone and iPad, add the app to the Home Screen first. Push keys and devices are kept in
   `PUSH_DIR` (default `~/.config/knowledge-steward/push`), outside the vault.
+- **Export** a note as PDF (through the browser's print dialog: choose "Save as PDF"), a self-contained
+  HTML page (images and diagrams embedded), the original Markdown, or plain text.
 - **Rename / move** a note from its page: links in other notes, its flashcards and its history follow.
 - **History** on each note lists its versions (yours and the assistant's, following renames), shows
   what each one changed, and restores any of them. Notes saved, created or deleted in the app are

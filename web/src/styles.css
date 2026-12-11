@@ -876,3 +876,6 @@ button.tag:hover { background: color-mix(in srgb, var(--accent) 22%, var(--accen
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .setting-buttons { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
+.export-wrap { position: relative; }
+.export-menu { left: 0; right: auto; top: calc(100% + 6px); }
+.rendered { display: contents; }

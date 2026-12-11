@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { api } from "./api.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { Prose } from "./Prose.tsx";
@@ -10,6 +10,7 @@ import { NoteCards } from "./NoteCards.tsx";
 import { Backlinks } from "./Backlinks.tsx";
 import { useAssistant } from "./assistant.tsx";
 import { History } from "./History.tsx";
+import { ExportMenu } from "./ExportMenu.tsx";
 
 interface Props {
   path: string;
@@ -47,6 +48,7 @@ export function NoteView({
   const ui = useUI();
   const assistant = useAssistant();
   const [content, setContent] = useState<string | null>(null);
+  const renderedRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
   // Content the draft was started from; differs from `content` if the file changed on disk meanwhile.
   const [editBase, setEditBase] = useState<string | null>(null);
@@ -214,6 +216,9 @@ export function NoteView({
             <button className="btn soft" onClick={move}>
               <Icon name="move" size={16} /> Rename / move
             </button>
+            {content !== null && (
+              <ExportMenu path={path} content={content} getRendered={() => renderedRef.current?.querySelector(".prose") ?? null} />
+            )}
             <div className="grow" />
             <button className="icon-btn danger" aria-label="Delete note" title="Delete note" onClick={remove}>
               <Icon name="trash" />
@@ -254,7 +259,9 @@ export function NoteView({
           }}
         />
       ) : (
-        <Prose as="article" className="prose" onClick={onClick} html={html} />
+        <div ref={renderedRef} className="rendered">
+          <Prose as="article" className="prose" onClick={onClick} html={html} />
+        </div>
       )}
 
       {showHistory && (
