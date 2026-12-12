@@ -283,7 +283,7 @@ export function Sidebar(p: Props) {
   return (
     <aside className="pane sidebar">
       <button className="brand" onClick={p.onHome} aria-label="Knowledge Steward home">
-        <img className="brand-mark" src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" aria-hidden="true" />
+        <img className="brand-mark" src={`${import.meta.env.BASE_URL}icons/logo.svg`} alt="" aria-hidden="true" />
         <span className="brand-name">Knowledge Steward</span>
       </button>
 
