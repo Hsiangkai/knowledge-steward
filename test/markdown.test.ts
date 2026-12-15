@@ -4,9 +4,9 @@ import { renderMarkdown } from "../web/src/markdown.ts";
 describe("renderMarkdown", () => {
   it("renders wikilinks as internal links, with aliases and headings", () => {
     const html = renderMarkdown("See [[Affine]] and [[mlir/Linalg|linalg]] and [[Rust#Async]].");
-    expect(html).toContain('<a class="wikilink" data-target="Affine" href="#">Affine</a>');
-    expect(html).toContain('<a class="wikilink" data-target="mlir/Linalg" href="#">linalg</a>');
-    expect(html).toContain('<a class="wikilink" data-target="Rust" href="#">Rust#Async</a>');
+    expect(html).toContain('<a class="wikilink" data-target="Affine" href="/?note=Affine">Affine</a>');
+    expect(html).toContain('<a class="wikilink" data-target="mlir/Linalg" href="/?note=mlir%2FLinalg">linalg</a>');
+    expect(html).toContain('<a class="wikilink" data-target="Rust" href="/?note=Rust">Rust#Async</a>');
   });
 
   it("does not render wikilinks inside code", () => {

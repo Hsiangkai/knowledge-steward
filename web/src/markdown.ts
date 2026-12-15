@@ -1,3 +1,4 @@
+import { noteHref } from "./links.ts";
 import { Marked, type TokenizerExtension, type RendererExtension } from "marked";
 
 const escapeHtml = (s: string) =>
@@ -30,7 +31,8 @@ const wikilink: TokenizerExtension & RendererExtension = {
       const width = /^\d+(?=x\d+$|$)/.exec(token.text)?.[0];
       return img(attachmentUrl(token.target), token.target.split("/").pop()!, width);
     }
-    return `<a class="wikilink" data-target="${escapeHtml(token.target)}" href="#">${escapeHtml(token.text)}</a>`;
+    const href = escapeHtml(noteHref(import.meta.env.BASE_URL, token.target));
+    return `<a class="wikilink" data-target="${escapeHtml(token.target)}" href="${href}">${escapeHtml(token.text)}</a>`;
   },
 };
 

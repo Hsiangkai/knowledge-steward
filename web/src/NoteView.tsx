@@ -83,13 +83,6 @@ export function NoteView({
       e.preventDefault();
       return onOpenTag(tagLink.dataset.tag!);
     }
-    const a = (e.target as HTMLElement).closest("a.wikilink") as HTMLElement | null;
-    if (!a) return;
-    e.preventDefault();
-    const target = a.dataset.target!;
-    const { path: resolved } = await api.resolve(target);
-    if (resolved) onOpenNote(resolved);
-    else ui.toast(`No note named "${target}" yet. Ask ${assistant.name} to create it.`);
   };
 
   const save = async () => {

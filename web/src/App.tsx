@@ -16,6 +16,7 @@ import { Icon } from "./icons.tsx";
 import { UIProvider, useUI } from "./ui.tsx";
 import { folderPaths, promptSuggestions } from "./notes.ts";
 import { sharePrompt } from "./share.ts";
+import { isPlainClick, noteFromUrl, noteHref } from "./links.ts";
 
 /** Which pane is shown on narrow screens; wide screens show all panes at once. */
 type View = "library" | "note" | "claude";
@@ -131,6 +132,58 @@ function Shell() {
     setCategory(path.split("/").slice(0, -1).join("/"));
     setView("note");
   };
+
+  // The open note lives in the address bar (?note=), so Back/Forward, bookmarks and new tabs work.
+  // A new history entry is added only when the address actually changes.
+  const urlReady = useRef(false);
+  useEffect(() => {
+    if (!urlReady.current) return; // wait until a ?note= in the first address has been read
+    const want = notePath ? noteHref(window.location.pathname, notePath) : window.location.pathname;
+    if (`${window.location.pathname}${window.location.search}` !== want) window.history.pushState(null, "", want);
+  }, [notePath]);
+
+  const openLinkTarget = useCallback(
+    async (target: string, fromAddress = false) => {
+      try {
+        const { path } = await api.resolve(target);
+        if (path) {
+          // A link names a note; the address shows its full path (without adding history).
+          if (fromAddress) window.history.replaceState(null, "", noteHref(window.location.pathname, path));
+          return openNote(path);
+        }
+        ui.toast(`No note named "${target}" yet. Ask ${assistant.name} to create it.`);
+      } catch (e: any) {
+        ui.toast(e.message, "error");
+      }
+    },
+    [assistant.name],
+  );
+
+  useEffect(() => {
+    // Opened at ?note=… (a bookmark, a new tab, or Back/Forward).
+    const fromUrl = () => {
+      const target = noteFromUrl(window.location.search);
+      if (target) return openLinkTarget(target, true);
+      setNotePath(null);
+    };
+    if (!urlReady.current) {
+      const first = noteFromUrl(window.location.search);
+      (first ? openLinkTarget(first, true) : Promise.resolve()).finally(() => (urlReady.current = true));
+    }
+    window.addEventListener("popstate", fromUrl);
+    // Note links anywhere (notes, chat answers, flashcards, review) open in place on a plain click.
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a.wikilink") as HTMLAnchorElement | null;
+      if (!a || e.defaultPrevented || !isPlainClick(e)) return;
+      e.preventDefault();
+      openLinkTarget(a.dataset.target!);
+    };
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("popstate", fromUrl);
+      document.removeEventListener("click", onClick);
+    };
+  }, [openLinkTarget]);
 
   const openTag = (t: string | null) => {
     setTag(t);

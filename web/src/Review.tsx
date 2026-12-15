@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, GRADES, type CategoryCount, type QueuedCard, type ReviewQueue } from "./api.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { Prose } from "./Prose.tsx";
@@ -92,14 +92,6 @@ export function Review({ onOpenNote, onProgress, onOpenSettings, category, onCat
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const onLinkClick = async (e: MouseEvent) => {
-    const a = (e.target as HTMLElement).closest("a.wikilink") as HTMLElement | null;
-    if (!a) return;
-    e.preventDefault();
-    const { path } = await api.resolve(a.dataset.target!);
-    if (path) onOpenNote(path);
-  };
-
   const allDue = categories.find((c) => c.category === "")?.due ?? 0;
   // Keep the chosen category in the list even if it has no cards (e.g. right after a move).
   const options = categories.some((c) => c.category === category) ? categories : [...categories, { category, due: 0, new: 0, total: 0 }];
@@ -181,7 +173,7 @@ export function Review({ onOpenNote, onProgress, onOpenSettings, category, onCat
         </span>
       </div>
 
-      <article className={`review-card ${revealed ? "revealed" : ""}`} key={card.id} onClick={onLinkClick}>
+      <article className={`review-card ${revealed ? "revealed" : ""}`} key={card.id}>
         <button className="review-source link" onClick={() => onOpenNote(card.notePath)}>
           <Icon name="note" size={14} /> {noteTitle(card.notePath)}
         </button>
