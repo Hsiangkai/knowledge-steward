@@ -3,7 +3,7 @@ import { api, streamClaude, type AssistantEvent, type ChatSummary, type Mode } f
 import { timeAgo } from "./diffview.ts";
 import { renderMarkdown } from "./markdown.ts";
 import { Prose } from "./Prose.tsx";
-import { composeAnswerNote, finalAnswer, noteTitle, suggestTitle } from "./notes.ts";
+import { addAnswerPrompt, composeAnswerNote, finalAnswer, noteTitle, suggestTitle } from "./notes.ts";
 import { Icon, type IconName } from "./icons.tsx";
 import { useUI } from "./ui.tsx";
 import { useAssistant } from "./assistant.tsx";
@@ -61,6 +61,19 @@ interface Turn {
   files?: string[];
   /** The run's changes were undone. */
   undone?: boolean;
+  /** Ask answers: the note that was open when the question was asked. */
+  notePath?: string;
+  /** Ask answers: the note this answer was worked into. */
+  addedTo?: string;
+}
+
+/** A run started from a button rather than the composer (e.g. adding an answer to its note). */
+interface Run {
+  mode: Mode;
+  notePath: string;
+  label: string;
+  /** Called when the run changed files. */
+  onChanged?: () => void;
 }
 
 function appendText(parts: Part[], text: string): Part[] {
@@ -213,24 +226,29 @@ export function ClaudePanel({
 
   const updateLast = (fn: (t: Turn) => Turn) => setTurns((ts) => [...ts.slice(0, -1), fn(ts[ts.length - 1])]);
 
-  const send = async (text = input) => {
+  const send = async (text = input, run?: Run) => {
     if (!chatId) rememberChat(crypto.randomUUID());
-    const attachments = ready;
+    const runMode = run?.mode ?? mode;
+    const runNote = run ? run.notePath : notePath;
+    const attachments = run ? [] : ready;
     const prompt = text.trim() || (attachments.length ? "Look at the attached file(s) and summarize what they contain." : "");
-    if (busy || uploading || (mode === "expand" ? !notePath : !prompt)) return;
-    const label = mode === "ask" ? prompt : `${MODES.find((m) => m.id === mode)!.label}: ${prompt || noteTitle(notePath!)}`;
+    if (busy || uploading || (runMode === "expand" ? !runNote : !prompt)) return;
+    const label =
+      run?.label ?? (runMode === "ask" ? prompt : `${MODES.find((m) => m.id === runMode)!.label}: ${prompt || noteTitle(runNote!)}`);
     setTurns((ts) => [
       ...ts,
-      { role: "user", mode, text: label, parts: [], files: attachments },
-      { role: "claude", mode, text: prompt, parts: [] },
+      { role: "user", mode: runMode, text: label, parts: [], files: attachments },
+      { role: "claude", mode: runMode, text: prompt, parts: [], ...(runMode === "ask" && runNote ? { notePath: runNote } : {}) },
     ]);
-    setInput("");
-    files.forEach((f) => f.preview && URL.revokeObjectURL(f.preview));
-    setFiles([]);
+    if (!run) {
+      setInput("");
+      files.forEach((f) => f.preview && URL.revokeObjectURL(f.preview));
+      setFiles([]);
+    }
     setBusy(true);
     const ac = new AbortController();
     abortRef.current = ac;
-    const sentMode = mode;
+    const sentMode = runMode;
     const onEvent = (e: AssistantEvent) => {
       if (e.type === "session") setSessionId(e.sessionId);
       else if (e.type === "text") updateLast((t) => ({ ...t, parts: appendText(t.parts, e.text) }));
@@ -242,12 +260,13 @@ export function ClaudePanel({
         if (e.changedFiles.length) {
           updateLast((t) => ({ ...t, changed: e.changedFiles }));
           onChanged(e.changedFiles, sentMode === "create");
+          run?.onChanged?.();
         }
       }
     };
     try {
       await streamClaude(
-        { mode, prompt, notePath: notePath ?? undefined, category: category || undefined, sessionId, attachments },
+        { mode: runMode, prompt, notePath: runNote ?? undefined, category: category || undefined, sessionId, attachments },
         onEvent,
         ac.signal,
       );
@@ -290,6 +309,19 @@ export function ClaudePanel({
     } catch (e: any) {
       ui.toast(e.message, "error");
     }
+  };
+
+  // Work an answer into the note it was about, as an Expand run (committed, with Undo).
+  const addToNote = (index: number) => {
+    const turn = turns[index];
+    const target = turn.notePath;
+    if (!target) return;
+    send(addAnswerPrompt({ question: turn.text, answer: finalAnswer(turn.parts) }), {
+      mode: "expand",
+      notePath: target,
+      label: `Add to ${noteTitle(target)}: ${turn.text.length > 60 ? `${turn.text.slice(0, 60)}…` : turn.text}`,
+      onChanged: () => setTurns((ts) => ts.map((t, i) => (i === index ? { ...t, addedTo: target } : t))),
+    });
   };
 
   const undoRun = async (index: number) => {
@@ -538,6 +570,21 @@ export function ClaudePanel({
                       <Icon name="plus" size={14} /> Save as note
                     </button>
                   )}
+                  {t.notePath &&
+                    (t.addedTo ? (
+                      <button className="chip file saved" onClick={() => onOpenNote(t.addedTo!)}>
+                        <Icon name="check" size={14} /> Added to {noteTitle(t.addedTo)}
+                      </button>
+                    ) : (
+                      <button
+                        className="chip file save"
+                        disabled={busy}
+                        title={`Work this answer into "${noteTitle(t.notePath)}"`}
+                        onClick={() => addToNote(i)}
+                      >
+                        <Icon name="spark" size={14} /> Add to {noteTitle(t.notePath)}
+                      </button>
+                    ))}
                 </div>
               )}
             </div>

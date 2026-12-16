@@ -27,7 +27,7 @@ it keeps working in Obsidian.
 
 **AI assistant** (the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI or the [Grok](https://x.ai) CLI)
 - **Ask** questions about your notes (it searches and cites them, and can read web pages), **create**
-  notes, or **expand** the open note. Save any answer as a note.
+  notes, or **expand** the open note. Save any answer as a new note, or **add it to the note you asked about** (it is worked into the note as an expand run, with Undo).
 - **Share to Knowledge Steward** (Android): once the app is installed to the home screen, it appears in
   the system Share menu. A shared page, text, photo or PDF opens the assistant with "Make a note from
   this…" pre-filled and the files attached. (iOS Safari doesn't support sharing into web apps.)

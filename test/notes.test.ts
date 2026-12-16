@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { folderStats, findFolder, noteTitle, breadcrumbs, suggestTitle, composeAnswerNote, folderPaths, finalAnswer, promptSuggestions } from "../web/src/notes.ts";
+import { folderStats, findFolder, noteTitle, breadcrumbs, suggestTitle, composeAnswerNote, folderPaths, finalAnswer, promptSuggestions, addAnswerPrompt } from "../web/src/notes.ts";
 import type { TreeNode } from "../web/src/api.ts";
 
 const tree: TreeNode = {
@@ -149,5 +149,15 @@ describe("promptSuggestions", () => {
     const s = promptSuggestions({ name: "", path: "", type: "folder", children: [] });
     expect(s.ask).toEqual(["What have I written about recently?", "Which of my notes are most connected?", "What should I review or expand next?"]);
     expect(s.create[0]).toBe("A one-page introduction to a topic I'm learning");
+  });
+});
+
+describe("addAnswerPrompt", () => {
+  it("asks to work a Q&A into the note without duplicating it", () => {
+    const p = addAnswerPrompt({ question: "Why rest dough?", answer: "Gluten relaxes.\n\nIt shapes better." });
+    expect(p).toContain("Question: Why rest dough?");
+    expect(p).toContain("Answer:\nGluten relaxes.\n\nIt shapes better.");
+    expect(p).toMatch(/where it fits/);
+    expect(p).toMatch(/already/);
   });
 });

@@ -116,3 +116,15 @@ export function movedNotePath(location: string, name: string): string {
   const file = name.trim().replace(/\.md$/i, "") + ".md";
   return location ? `${location}/${file}` : file;
 }
+
+/** The Expand prompt that works an answer from the chat into the note it was about. */
+export function addAnswerPrompt(o: { question: string; answer: string }): string {
+  return [
+    "Work this question and its answer into the note, where it fits: extend a matching section or add a new one.",
+    "Keep the note's structure and voice, rewrite the answer as note content (not as a chat reply), and skip anything the note already covers.",
+    "",
+    `Question: ${o.question.trim()}`,
+    "",
+    `Answer:\n${o.answer.trim()}`,
+  ].join("\n");
+}
