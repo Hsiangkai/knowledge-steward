@@ -71,6 +71,12 @@ marked.use({
       if (lang?.trim().toLowerCase() !== "mermaid") return false;
       return `<div class="mermaid-block" data-mermaid="${escapeHtml(text)}"><pre class="mermaid-src">${escapeHtml(text)}</pre></div>\n`;
     },
+    // Links to other sites open in a new tab (rel keeps that page from reaching back into the app).
+    link({ href, title, tokens }) {
+      if (!/^https?:\/\//i.test(href)) return false;
+      const t = title ? ` title="${escapeHtml(title)}"` : "";
+      return `<a href="${escapeHtml(href)}"${t} target="_blank" rel="noopener noreferrer">${this.parser.parseInline(tokens)}</a>`;
+    },
     image({ href, text }) {
       if (/^(https?:|data:)/i.test(href)) return img(href, text);
       let target = href;

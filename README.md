@@ -44,7 +44,7 @@ it keeps working in Obsidian.
   on iPhone and iPad, add the app to the Home Screen first. Push keys and devices are kept in
   `PUSH_DIR` (default `~/.config/knowledge-steward/push`), outside the vault.
 - **Every note has its own address** (`?note=<path>`): links between notes open in place, or in a new tab
-  with Cmd/Ctrl-click; Back and Forward move between notes, and a note can be bookmarked or shared.
+  with Cmd/Ctrl-click (links to other websites always open in a new tab); Back and Forward move between notes, and a note can be bookmarked or shared.
 - **Export** a note as PDF (through the browser's print dialog: choose "Save as PDF"), a self-contained
   HTML page (images and diagrams embedded), the original Markdown, or plain text.
 - **Rename / move** a note from its page: links in other notes, its flashcards and its history follow.

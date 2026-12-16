@@ -119,3 +119,16 @@ describe("text diagrams with a graph version", () => {
     expect(renderMarkdown(`${code}\n\n![p](p.svg)`)).toContain("x = a");
   });
 });
+
+describe("external links", () => {
+  it("open in a new tab, without giving the page access to the app", () => {
+    const html = renderMarkdown('See [the docs](https://example.com/a?b=1&c=2 "Docs") and https://example.org.');
+    expect(html).toContain('<a href="https://example.com/a?b=1&amp;c=2" title="Docs" target="_blank" rel="noopener noreferrer">the docs</a>');
+    expect(html).toContain('<a href="https://example.org" target="_blank" rel="noopener noreferrer">https://example.org</a>');
+  });
+
+  it("leaves relative, anchor and mail links alone", () => {
+    const html = renderMarkdown("[top](#intro) [rel](other.md) [mail](mailto:a@example.com)");
+    expect(html).not.toContain("target=");
+  });
+});
